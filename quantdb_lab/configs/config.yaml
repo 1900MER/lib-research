@@ -1,0 +1,162 @@
+# quantdb_lab 统一配置：回测流程固定，只改要测的因子或参数即可
+data:
+  dir: /workspace/quantdb_data
+  universe: csi800        # csi800 / csi300 / csi500 / csi1000 / all_a
+  cache_size: 48          # 原始字段矩阵 LRU 缓存上限（张）
+
+factor:
+  preprocess: zscore      # zscore = 2%/98%去极值+zscore；rank = 截面分位排名
+  neutral_size: true      # 对 ln(总市值) 做横截面 OLS 中性化
+  neutral_ind: true       # 是否同时做申万一级行业中性化（基于当前静态行业归属快照）
+
+backtest:
+  topk: 100               # 多头持仓只数
+  buffer: 400             # 默认持有缓冲区（名次小于该值的老持仓不卖出）；100=无缓冲，250=旧默认，400=新默认
+  buffer_by_factor:       # 已实测平台期的专属缓冲区；命令行 --set backtest.buffer=X 会覆盖并清空此表
+    four_low_corr: 400
+    div_lowvol_bp: 400
+    vol60: 600
+    ivol60: 600
+    margin_overheat: 600
+    turnover20: 600
+    corr_pv20: 600
+    rev20: 800
+    cgo_20: 600
+    cgo_60: 600
+    cgo_100: 600
+    cgo_120: 600
+    ml_prediction: 600
+  rebalance_days: 20      # 调仓周期（交易日）
+  weight_band: 0.05       # 持仓权重偏离等权目标超过该比例才微调（调大如 0.2~0.5 可进一步降换手；须小于1）
+  warmup: 160             # 因子预热期（交易日），之后开始回测与计IC
+  init_cash: 10000000     # 初始资金（元）
+  commission: 0.0003      # 券商佣金（单边万三）
+  slippage: 0.001         # 滑点（单边千一）
+  ma200_timing: false     # 是否开启沪深300 MA200 仓位控制
+  bear_exposure: 0.30     # 开启风控时跌破 MA200 的目标仓位
+  ma_window: 200
+
+factor_test:
+  single_factor: rev20    # mode=single 且未传 --factor 时默认测的因子
+  battery:                # 批量测因子池（未传 --factor 时默认测以下全部）
+    - ep_ttm
+    - bp
+    - sp_ttm
+    - dividend_yield
+    - small_mv
+    - rev5
+    - rev20
+    - rev60
+    - mom_20_120
+    - overnight_ret20
+    - intraday_ret20
+    - vol20
+    - vol60
+    - max_ret20
+    - turnover20
+    - turnover_chg
+    - amihud
+    - corr_pv10
+    - corr_pv20
+    - rsi6
+    - rsi14
+    - bias20
+    - macd_hist
+    - vol_ratio20
+    - beta20
+    - buy_pressure
+    - sell_pressure
+    - upper_shadow
+    - am_pm_trend
+    - senti_low_amp
+    - margin_net_inflow
+    - margin_chg20
+    - margin_overheat
+  industry_battery:            # 业界验证有效因子 + CGO 家族（2026-12 新增）
+    - cgo_20
+    - cgo_60
+    - cgo_100
+    - cgo_120
+    - cgo_disp100
+    - cgo_resid_rev20
+    - roe_ttm
+    - net_margin
+    - np_growth_yoy
+    - rev_growth_yoy
+    - earn_stable
+    - ivol60
+    - downside_vol60
+    - skew60
+    - amp20
+    - vwap_dev20
+    - slope60
+    - corr_rank_pv20
+    - vol_of_vol
+    - up_days20
+    - nonlinear_mv
+    - div_lowvol_bp
+    - quality_div_lowvol
+    - cgo_div_lowvol
+  fin_battery:                 # PIT财务七表因子（公告日对齐；自动或显式设起点2018-05-02）
+    - np_q_yoy
+    - ded_np_q_yoy
+    - rev_q_yoy
+    - sue_np_4
+    - sue_np_8
+    - sur_rev_4
+    - sue_pead_combo
+    - apr_ttm
+    - ocf_assets_ttm
+    - fcf_yield
+    - ocf_rev_ttm
+    - ocf_liab_ttm
+    - gpmd_q
+    - gm_ttm_chg
+    - opm_ytd_chg
+    - at_ttm_chg
+    - asset_growth
+    - rd_intensity
+    - quality_cash_combo
+    - holder_chg1
+    - holder_chg2
+  min_battery:                 # 近一年5分钟线因子（仅2025-12-29后有数据，自动从有效日起测，建议搭配周/双周调仓）
+    - smart_money_10
+    - apm_20
+    - m_open_vol30
+    - m_open_ret20
+    - m_tail_vol20
+    - m_tail_ret20
+    - m_vwap_dev20
+    - m_skew20
+    - m_downvol_ratio20
+    - m_rv20
+    - m_pv_corr20
+    - m_bigvol_rev20
+
+ml:
+  model_type: lightgbm    # lightgbm 或 ridge
+  label_horizon: 20       # 标签持有期（建议与 rebalance_days 一致）
+  label_type: excess      # excess = 股票池内等权超额收益；raw = 原始收益
+  label_transform: zscore # zscore 或 rank
+  train_years: 4          # 滚动训练窗口长度（年）
+  min_train_days: 480     # ML 样本外起点最少需要的训练历史（交易日，约2年），确保回测起点即有模型预测
+  retrain_months: 12      # 重训间隔（月）
+  sample_step: 5          # 训练截面抽样间隔（交易日）
+  min_iters: 40           # 早停最佳轮数低于此值视为退化，回退固定轮数重训
+  fallback_iters: 100     # 回退重训固定轮数
+  embargo_days: 5         # 训练/预测边界额外隔离天数（标签窗口之外再留的安全垫）
+  val_ratio: 0.15         # 训练集内尾部切分早停验证集比例
+  run_with_battery: false # mode=battery 时是否顺带跑 ML
+  compare_factors: [rev20, ep_ttm, corr_pv10, turnover_chg, dividend_yield]
+  params:
+    n_estimators: 400
+    learning_rate: 0.05
+    num_leaves: 15
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_samples: 100
+    reg_lambda: 1.0
+    early_stopping_rounds: 50
+    seed: 42
+
+output_dir: /workspace/quantdb_lab/output

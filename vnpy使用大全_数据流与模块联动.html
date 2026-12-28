@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>VeighNa(vnpy) 使用大全 · 数据流、模块联动与数据费用</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--txt:#e6edf3;--sub:#8b949e;--accent:#58a6ff;--gold:#e3b341;--green:#3fb950;--red:#f85149;--purple:#bc8cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:14px}
+.wrap{max-width:1100px;margin:0 auto;padding:34px 22px 70px}
+h1{font-size:30px;margin:0 0 8px}h1 .em{color:var(--accent)}
+.lead{color:var(--sub);font-size:15px;margin-bottom:22px}
+.meta{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:30px;font-size:12.5px;color:var(--sub)}
+.meta span{background:var(--card);border:1px solid var(--border);padding:6px 13px;border-radius:20px}
+h2{font-size:21px;border-left:4px solid var(--accent);padding-left:12px;margin:42px 0 6px}
+h2 .n{color:var(--accent)}
+.sec-desc{color:var(--sub);font-size:13.5px;margin:0 0 18px 16px}
+h3{font-size:16px;color:var(--gold);margin:26px 0 10px}
+p{margin:10px 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px 20px;margin:14px 0}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:13px;margin:14px 0}
+th{background:#1c2128;color:var(--sub);text-align:left;padding:10px 12px;font-weight:600;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--border);vertical-align:top}
+tr:hover td{background:#1c2128}
+code{background:#21262d;border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-size:12.5px;color:#79c0ff;font-family:"SFMono-Regular",Consolas,monospace}
+.tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11.5px;font-weight:600}
+.free{background:#23863633;color:var(--green);border:1px solid #238636}
+.paid{background:#da363333;color:var(--red);border:1px solid #da3633}
+.half{background:#9e6a0333;color:var(--gold);border:1px solid #9e6a03}
+.flow{display:flex;flex-direction:column;gap:0;margin:18px 0}
+.fnode{display:flex;gap:14px;align-items:flex-start}
+.fnode .ln{display:flex;flex-direction:column;align-items:center;flex:none;width:32px}
+.fnode .dot{width:30px;height:30px;border-radius:50%;background:#1f6feb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.fnode .dot.g{background:#238636}.fnode .dot.y{background:#9e6a03}.fnode .dot.p{background:#8957e5}
+.fnode .line{width:2px;flex:1;background:var(--border);min-height:26px}
+.fnode .fc{flex:1;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:12px 16px;margin-bottom:12px}
+.fnode .fc b{color:var(--accent);font-size:14.5px}
+.io{font-size:12.5px;color:var(--sub);margin-top:5px}
+.io em{color:var(--green);font-style:normal}
+.io strong{color:var(--gold);font-weight:600}
+.note{border-left:3px solid var(--gold);background:#e3b34112;padding:10px 16px;margin:14px 0;border-radius:0 8px 8px 0;font-size:13px}
+.note.b{border-color:var(--accent);background:#58a6ff12}
+.note.g{border-color:var(--green);background:#3fb95012}
+pre{background:#010409;border:1px solid var(--border);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:12.5px;color:#c9d1d9;line-height:1.55}
+pre .k{color:var(--purple)}pre .s{color:#a5d6ff}pre .c{color:#6e7681}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mini{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:14px 16px}
+.mini h4{margin:0 0 8px;color:var(--accent);font-size:14px}
+.mini ul{margin:0;padding-left:18px}.mini li{margin:4px 0;font-size:13px}
+.step{display:inline-block;background:#8957e533;color:var(--purple);border:1px solid #8957e5;border-radius:5px;padding:0 7px;font-weight:700;font-size:12px}
+.foot{margin-top:44px;color:var(--sub);font-size:12px;border-top:1px solid var(--border);padding-top:18px}
+.hl{color:var(--gold);font-weight:700}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.hide{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>VeighNa（vnpy）<span class="em">使用大全</span></h1>
+<div class="lead">数据流如何流动 · 各模块如何联动 · 数据到底免不免费 —— 基于 vnpy 4.x 官方源码与文档逐行核对，不是泛泛而谈。</div>
+<div class="meta">
+<span>📦 版本 VeighNa 4.5.0 · MIT 协议</span>
+<span>🔍 依据：event/engine.py · trader/engine.py · cta engine/template 源码</span>
+<span>📅 整理于 2026-12-11</span>
+<span>🐍 Python 3.10~3.13</span>
+</div>
+
+<div class="note b">
+<b>一句话总览：</b>vnpy 是一个<b>事件驱动</b>的交易系统框架。所有行情、委托、成交都被包装成「事件」丢进一个队列，事件引擎再分发给订阅者；策略只负责算信号、发指令，<b>不直接碰交易接口</b>。框架本身免费开源，但它<b>不自带任何行情数据</b>——这是理解"数据免费吗"的关键前提。
+</div>
+
+<h2><span class="n">一、</span>核心架构：三层 + 两条总线</h2>
+<p class="sec-desc">先看懂骨架，后面数据流和模块联动就顺理成章。</p>
+
+<div class="card">
+<p>vnpy 的设计可以抽象成 <span class="hl">「一个核心引擎 + 三类可插拔组件 + 两条数据总线」</span>：</p>
+<ul>
+<li><b>核心调度层</b>：<code>EventEngine</code>（事件引擎）+ <code>MainEngine</code>（主引擎），是整个系统的中枢神经。</li>
+<li><b>三类可插拔组件</b>：<code>Gateway</code>（网关，对接券商/期货）、<code>App</code>（策略应用，如 CTA/期权/算法交易）、<code>Engine</code>（功能引擎，如 OMS 订单管理、日志、风控）。</li>
+<li><b>两条总线</b>：<span class="hl">事件总线</span>（EventEngine，负责实时消息流转）+ <span class="hl">数据总线</span>（Database + Datafeed，负责历史数据的存取与获取）。</li>
+</ul>
+</div>
+
+<table>
+<thead><tr><th>组件</th><th>角色</th><th>关键类 / 文件</th><th>一句话职责</th></tr></thead>
+<tbody>
+<tr><td><b>EventEngine</b></td><td>事件总线</td><td><code>vnpy/event/engine.py</code></td><td>一个队列 + 一个线程，按事件类型把消息广播给所有注册者</td></tr>
+<tr><td><b>MainEngine</b></td><td>总调度</td><td><code>vnpy/trader/engine.py</code></td><td>创建并管理所有 gateway/engine/app，对外提供统一 API</td></tr>
+<tr><td><b>OmsEngine</b></td><td>功能引擎</td><td>同上</td><td>OMS 订单管理，缓存最新 tick/委托/成交/持仓/账户</td></tr>
+<tr><td><b>Gateway</b></td><td>交易接口</td><td><code>vnpy_ctp</code> 等</td><td>把 C++ API 回调 ↔ Event 对象双向转换</td></tr>
+<tr><td><b>App</b></td><td>策略应用</td><td><code>vnpy_ctastrategy</code> 等</td><td>CTA/套利/期权/算法交易等业务逻辑</td></tr>
+<tr><td><b>Database</b></td><td>数据总线·存</td><td><code>vnpy_sqlite</code> 等</td><td>把行情落到数据库，供回测/初始化读取</td></tr>
+<tr><td><b>Datafeed</b></td><td>数据总线·取</td><td><code>vnpy_rqdata</code> 等</td><td>对接第三方数据服务，获取历史 K 线</td></tr>
+</tbody>
+</table>
+
+<h2><span class="n">二、</span>数据流：一个 Tick 的完整闭环</h2>
+<p class="sec-desc">这是 vnpy 与 qlib 最本质的区别——qlib 是单向离线管道，vnpy 是实时在线的事件循环。</p>
+
+<div class="flow">
+<div class="fnode"><div class="ln"><div class="dot">1</div><div class="line"></div></div><div class="fc">
+<b>行情源（交易所 / 券商柜台）</b>
+<div class="io">输入：交易所撮合产生的 tick；<em>输出：CTP / XTP / IB 等柜台推送的原始行情</em></div>
+</div></div>
+
+<div class="fnode"><div class="ln"><div class="dot">2</div><div class="line"></div></div><div class="fc">
+<b>Gateway 网关 —— 协议转换层</b>
+<div class="io">C++ API 回调 <code>on_tick(tick)</code> → 包装成 <code>Event(EVENT_TICK, tick)</code> → <code>event_engine.put(event)</code></div>
+<div class="io">它还负责反向：收到下单请求 → 转成 C++ API 调用发往交易所</div>
+</div></div>
+
+<div class="fnode"><div class="ln"><div class="dot p">3</div><div class="line"></div></div><div class="fc">
+<b>EventEngine 事件引擎 —— 核心枢纽 ⭐</b>
+<div class="io">独立线程 <code>_run()</code> 死循环从 <code>Queue</code> 取事件 → <code>_process()</code> 按 <code>event.type</code> 查注册表 → 依次调用所有 handler</div>
+<div class="io">另一个线程每 1 秒产生 <code>EVENT_TIMER</code> 定时器事件；<em>输出：把事件分发给所有订阅该类型的引擎</em></div>
+</div></div>
+
+<div class="fnode"><div class="ln"><div class="dot y">4</div><div class="line"></div></div><div class="fc">
+<b>OmsEngine + CtaEngine —— 状态缓存与路由</b>
+<div class="io">OmsEngine：<code>process_tick_event</code> 把 tick 存进 <code>self.ticks[vt_symbol]</code> 字典（全系统最新状态快照）；委托/成交/持仓/账户同理各存一个字典</div>
+<div class="io">CtaEngine：<code>process_tick_event</code> 查 <code>symbol_strategy_map[tick.vt_symbol]</code> 找到订阅该合约的策略 → 回调 <code>strategy.on_tick(tick)</code></div>
+</div></div>
+
+<div class="fnode"><div class="ln"><div class="dot g">5</div><div class="line"></div></div><div class="fc">
+<b>CtaTemplate 策略 —— 信号决策层</b>
+<div class="io">策略通常在 <code>on_tick</code> 里用 <code>BarGenerator</code> 把 tick 合成 K 线，进而在 <code>on_bar</code> 里算指标；<em>输出：调用 <code>buy/sell/short/cover</code>，生成 OrderRequest</em></div>
+<div class="io">关键：策略<b>不直接下单</b>，只把意图交给引擎（<code>self.trading</code> 为 True 才生效）</div>
+</div></div>
+
+<div class="fnode"><div class="ln"><div class="dot">6</div><div class="line"></div></div><div class="fc">
+<b>↺ 订单回流闭环</b>
+<div class="io">策略 <code>buy()</code> → <code>CtaEngine.send_order</code> → <code>MainEngine.send_order</code> → <code>Gateway.send_order</code> → 交易所撮合</div>
+<div class="io">成交回报再次成为 <code>EVENT_TRADE</code> 沿原路返回 → <code>on_trade</code> 更新 <code>pos</code> 持仓 → <code>put_event</code> 刷新界面。<strong>至此闭环完成，循环往复。</strong></div>
+</div></div>
+</div>
+
+<div class="note">
+<b>数据形态演进：</b>交易所二进制行情 → Gateway 里的 <code>TickData</code> 对象 → <code>Event</code> 事件 → OMS 字典里的一条缓存 → 策略的 <code>on_tick</code> 回调 → <code>BarData</code> K 线 → <code>OrderRequest</code> 委托 → <code>OrderData</code>/<code>TradeData</code> → 账户净值与持仓。
+</div>
+
+<h3>事件引擎源码精要（这就是"联动"的底层实现）</h3>
+<pre><span class="c"># vnpy/event/engine.py —— 整个框架的心脏</span>
+<span class="k">class</span> Event:
+    <span class="k">def</span> __init__(self, type, data=None):
+        self.type = type   <span class="c"># 事件类型字符串，如 "eTick"</span>
+        self.data = data   <span class="c"># 真正的数据对象 TickData/OrderData...</span>
+
+<span class="k">class</span> EventEngine:
+    <span class="k">def</span> __init__(self):
+        self._queue = Queue()          <span class="c"># 事件队列</span>
+        self._handlers = defaultdict(list)  <span class="c"># type -> [handler1, handler2...]</span>
+
+    <span class="k">def</span> _run(self):                  <span class="c"># 独立线程</span>
+        <span class="k">while</span> self._active:
+            event = self._queue.get()  <span class="c"># 阻塞取事件</span>
+            self._process(event)
+
+    <span class="k">def</span> _process(self, event):
+        [handler(event) <span class="k">for</span> handler <span class="k">in</span> self._handlers[event.type]] <span class="c"># 广播</span>
+
+    <span class="k">def</span> register(self, type, handler): <span class="c"># 订阅</span>
+        self._handlers[type].append(handler)</pre>
+
+<div class="note g">
+<b>这就是"各模块联动"的答案：</b>模块之间<b>不互相直接调用</b>，而是都跟 EventEngine 打交道——A 模块 <code>put</code> 事件，B 模块提前 <code>register</code> 订阅。这种<b>发布-订阅</b>模式让 gateway、引擎、app 完全解耦：换一个券商网关，策略代码一行不用改。
+</div>
+
+<h2><span class="n">三、</span>各模块如何联动：三条典型路径</h2>
+<p class="sec-desc">把上面零散的机制，串成三条实际运行路径。</p>
+
+<div class="grid2">
+<div class="mini">
+<h4>路径 A · 初始化启动</h4>
+<ul>
+<li><span class="step">1</span> <code>EventEngine.start()</code> 启动两条线程</li>
+<li><span class="step">2</span> <code>MainEngine()</code> 自动创建 Log/Oms/Email/Wechat 引擎</li>
+<li><span class="step">3</span> <code>add_gateway(CtpGateway)</code> 注册交易接口</li>
+<li><span class="step">4</span> <code>add_app(CtaStrategyApp)</code> 注册策略应用（自动建 CtaEngine）</li>
+<li><span class="step">5</span> <code>connect()</code> 登录 → <code>subscribe()</code> 订阅行情</li>
+</ul>
+</div>
+<div class="mini">
+<h4>路径 B · 历史数据准备</h4>
+<ul>
+<li><span class="step">1</span> <code>load_bar()</code> 被策略初始化调用</li>
+<li><span class="step">2</span> 先看网关是否支持 <code>history_data</code></li>
+<li><span class="step">3</span> 否则查 <b>Datafeed</b>（RQData 等第三方）</li>
+<li><span class="step">4</span> 再没有就退回 <b>Database</b> 本地库</li>
+<li><span class="step">5</span> 回调策略 <code>on_bar</code> 预热指标</li>
+</ul>
+</div>
+</div>
+
+<div class="card">
+<h4 style="margin:0 0 8px;color:var(--gold)">路径 C · 策略生命周期（CtaTemplate 的回调链）</h4>
+<pre><span class="c"># 策略模板的关键函数（源码 vnpy_ctastrategy/template.py）</span>
+on_init()      <span class="c"># 初始化：通常在这里 load_bar() 预热数据</span>
+on_start()     <span class="c"># 启动交易</span>
+on_tick(tick)  <span class="c"># 新 tick → 用 BarGenerator 合成 K 线</span>
+on_bar(bar)    <span class="c"># 新 K 线 → 计算信号，发单就在这里</span>
+on_order(o)    <span class="c"># 委托状态变化回报</span>
+on_trade(t)    <span class="c"># 成交回报 → 引擎已先帮你更新好 pos</span>
+on_stop_order  <span class="c"># 本地停止单状态变化</span>
+on_timer()     <span class="c"># 每秒定时事件，做定时检查</span>
+
+<span class="c"># 四个发单函数（方向 × 开平）</span>
+buy()    = 多头开仓    short() = 空头开仓
+sell()   = 多头平仓    cover() = 空头平仓</pre>
+<p style="margin-bottom:0">这套回调链是"事件驱动"在策略层的体现：你不用写主循环，引擎会在对应时机自动回调你的函数。还有个 <code>TargetPosTemplate</code> 子类，你只需设 <code>set_target_pos(目标仓位)</code>，它自动处理开平/撤单细节。</p>
+</div>
+
+<h2><span class="n">四、</span>数据免费吗？—— 分三层看</h2>
+<p class="sec-desc">这是最需要说清楚的部分。直接给结论：<span class="hl">框架免费，但数据几乎都要钱（或用积分/试用）。</span></p>
+
+<div class="note">
+<b>核心前提：</b>vnpy（以及 qlib）都是<b>框架，不是数据源</b>。它<b>不自带任何行情数据</b>。所有数据要么来自你开户的券商/期货柜台（实时推送），要么来自你自行配置的第三方数据服务（datafeed）。源码里那句 <code>get_datafeed()</code> 拿的就是你配置的适配器。
+</div>
+
+<h3>4.1 数据服务的费用真相</h3>
+<table>
+<thead><tr><th>数据服务</th><th>供应商</th><th>费用性质</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><b>CTP 实时行情</b></td><td>期货公司 / 上期技术</td><td><span class="tag free">开户免费</span></td><td>开期货账户后网关直接推送实时 tick，这是最实用的"免费实时数据"。实盘/仿真(SimNow)都走它</td></tr>
+<tr><td><b>SimNow 仿真</b></td><td>上期技术</td><td><span class="tag free">免费</span></td><td>CTP 仿真账号，免费行情+模拟交易，学习首选</td></tr>
+<tr><td><b>TuShare</b></td><td>通联数据</td><td><span class="tag half">积分制</span></td><td>基础免费但要积分；期货数据约需 2000 积分（≈200 元）。个人自用性价比较高</td></tr>
+<tr><td><b>天勤 TQSDK 免费版</b></td><td>信易科技</td><td><span class="tag half">部分免费</span></td><td>商品期货/期权/股指期货行情、不限次回测、模拟交易免费；但只能取当前主力合约，历史深度有限。专业版付费</td></tr>
+<tr><td><b>迅投研 xt</b></td><td>迅投</td><td><span class="tag half">试用14天</span></td><td>注册后自动开 14 天基础行情试用，之后付费</td></tr>
+<tr><td><b>RQData 米筐</b></td><td>米筐科技</td><td><span class="tag paid">付费</span></td><td>vnpy 生态默认数据平台。期货约 4000 元/年；可申请试用（15天每天50MB，或试用账号1个月全基础数据）</td></tr>
+<tr><td><b>Wind 万得</b></td><td>万得</td><td><span class="tag paid">付费</span></td><td>仅针对企业用户提供试用，机构级定价</td></tr>
+<tr><td><b>iFinD 同花顺</b></td><td>同花顺</td><td><span class="tag paid">付费</span></td><td>仅企业试用。（注：你当前环境连接的正是 iFinD，可作为 vnpy 的 datafeed）</td></tr>
+<tr><td><b>MultiCharts / 掘金 / Polygon</b></td><td>各家</td><td><span class="tag paid">付费/需账号</span></td><td>覆盖期货/股票/海外，多为商业服务</td></tr>
+</tbody>
+</table>
+
+<div class="note g">
+<b>免费方案怎么搭（个人研究）：</b><br>
+① <b>实时行情</b> → 开期货账户走 CTP 网关，或先用 SimNow 仿真（完全免费）；<br>
+② <b>历史数据回测</b> → TuShare 积分 / 天勤免费版 / 或像我们之前部署 qlib 那样用 <b>akshare、baostock 免费抓数据落库</b>（vnpy 的 Database 接口可承接）；<br>
+③ <b>正式全市场深度数据（tick 级）</b> → 基本绕不开 RQData/Wind/iFinD 付费。
+</div>
+
+<h3>4.2 框架本身的费用</h3>
+<p><code>vnpy</code> 核心包及绝大多数 gateway/app 都是 <b>MIT 开源、免费</b>。但要留意两个现实约束：</p>
+<ul>
+<li><b>CTP 网关是编译扩展</b>，官方 wheel 通常只有 Windows 版，Linux 需从源码针对券商 C++ API 编译（部署前先定好目标平台）。</li>
+<li><b>商业行情/交易接口的授权费</b>由数据商/券商收取，与 vnpy 无关；很多接口需要先通过期货公司的程序化交易评测才能开通实盘。</li>
+</ul>
+
+<h2><span class="n">五、</span>实盘 vs 回测：两条不同的数据链路</h2>
+<div class="grid2">
+<div class="mini">
+<h4>🟢 实盘链路（LIVE）</h4>
+<ul>
+<li>行情：Gateway 实时 tick → EventEngine</li>
+<li>K 线：策略内 BarGenerator 从 tick 合成</li>
+<li>历史预热：Datafeed / Database 的 <code>load_bar</code></li>
+<li>下单：MainEngine → Gateway → 交易所</li>
+<li>数据费：实时行情随开户免费，历史数据看 datafeed</li>
+</ul>
+</div>
+<div class="mini">
+<h4>🔵 回测链路（BACKTESTING）</h4>
+<ul>
+<li><code>BacktestingEngine</code> 用历史 BarData 驱动</li>
+<li>用 <code>add_parameters</code> / <code>set_start_date</code> 配置区间</li>
+<li><code>load_data()</code> 从 Database 读历史 K 线</li>
+<li><code>run_backtesting()</code> 逐 bar 模拟撮合</li>
+<li><code>calculate_result()</code> 算收益/回撤/夏普</li>
+</ul>
+</div>
+</div>
+<div class="note">⚠️ CTA 回测引擎<b>不会自动编码 A 股规则</b>：T+1、涨跌停（ST ±5%）、停牌、午休、卖出印花税等，都需要你自己在策略/引擎里处理。这点比 qlib 的 A 股回测更"裸"。此外 vnpy 原生更偏向<b>期货 CTA</b>，做 A 股股票组合回测不如 qlib 顺手。</div>
+
+<h2><span class="n">六、</span>和 Qlib 数据流对比（承接你之前的部署）</h2>
+<table>
+<thead><tr><th>维度</th><th>Qlib（你已部署）</th><th>VeighNa / vnpy</th></tr></thead>
+<tbody>
+<tr><td>数据驱动方式</td><td>离线管道：读 bin 文件 → 算因子 → 训练 → 回测，一次性批处理</td><td>在线事件循环：tick 实时推送 → 事件分发 → 回调，7×24 循环</td></tr>
+<tr><td>核心抽象</td><td>DatasetH / DataHandler（切数据+造因子）</td><td>EventEngine / Gateway / App（事件+交易接口）</td></tr>
+<tr><td>数据存哪</td><td>本地二进制 <code>.bin</code> 行情库</td><td>Database(SQLite/TDengine…) + Datafeed 第三方</td></tr>
+<tr><td>策略形态</td><td>横截面多因子选股（预测分数→TopkDropout）</td><td>CTA 择时、套利、期权、算法交易（信号→订单）</td></tr>
+<tr><td>实盘</td><td>弱，需自己接交易接口</td><td>强，直连券商/期货，这是它的立身之本</td></tr>
+<tr><td>数据是否自带</td><td>否，要自己 dump（我们用 baostock）</td><td>否，要自己配 datafeed 或开户</td></tr>
+</tbody>
+</table>
+<p>两者是<b>上下游关系</b>而非替代：Qlib 擅长"研究出信号"，vnpy 擅长"把信号执行成真实订单"。vnpy 4.0 的 <code>vnpy.alpha</code> 正是把 Qlib 的因子/模型研究能力搬进来，让研究和实盘能在同一框架内闭环。</p>
+
+<div class="foot">
+<b>依据与说明：</b>本文机制部分逐行核对自 vnpy 官方源码 <code>vnpy/event/engine.py</code>、<code>vnpy/trader/engine.py</code>、<code>vnpy_ctastrategy/engine.py</code> 与 <code>template.py</code>（master 分支）；费用信息综合官方 README、米筐 RQData 官方资料、天勤量化定价页及社区实践整理。价格与试用政策会随时间调整，开通前请以各数据商官网为准。<br>
+<b>免责：</b>技术梳理，不构成投资建议。回测与实盘存在差异，实盘前务必充分仿真验证。
+</div>
+
+</div>
+</body>
+</html>

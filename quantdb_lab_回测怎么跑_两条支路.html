@@ -1,0 +1,96 @@
+<html><head><meta charset="utf-8"><title>两条支路与回测引擎到底怎么跑</title><style>
+body{font-family:-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px 36px;line-height:1.7}
+h1{font-size:23px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px;color:#1d4ed8;border-left:5px solid #2563eb;padding-left:10px}
+h3{font-size:15px;margin:14px 0 4px;color:#334155}.sub{color:#64748b;font-size:13px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:10px 0}
+code{background:#f1f5f9;padding:1px 6px;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.shape{display:inline-block;background:#1e293b;color:#7dd3fc;font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:2px 10px;border-radius:6px;margin:4px 3px}
+.shape b{color:#fbbf24}
+.ok{background:#ecfdf5;border-left:4px solid #059669;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.warn{background:#fffbeb;border-left:4px solid #d97706;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.err{background:#fef2f2;border-left:4px solid #dc2626;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.formula{background:#f1f5f9;border-radius:6px;padding:8px 12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin:8px 0}
+table{border-collapse:collapse;margin:8px 0;font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
+th,td{border:1px solid #e2e8f0;padding:5px 9px;text-align:right}th{background:#f1f5f9}td.l,th.l{text-align:left}
+.branch{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}
+.col{flex:1;min-width:330px;border-radius:10px;padding:12px 14px;border:2px solid}
+.colA{background:#eff6ff;border-color:#2563eb}.colB{background:#f5f3ff;border-color:#7c3aed}
+.step{background:#fff;border:1px solid #dbeafe;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}
+.colB .step{border-color:#ede9fe}
+.tag{display:inline-block;color:#fff;font-size:11px;padding:1px 7px;border-radius:4px;margin-right:6px}
+.ta{background:#2563eb}.tb{background:#7c3aed}.tc{background:#059669}
+.arrow{color:#64748b;font-weight:700;text-align:center;font-size:13px;margin:2px 0}
+.big{font-size:15px;font-weight:700;color:#0f172a}
+</style></head><body>
+<h1>回测到底怎么跑？为什么会有「每个因子的收益」？</h1>
+<div class="sub">先把一句话记牢：<b>LightGBM 只属于其中一条支路；「每个因子的收益」来自另一条完全不经过模型的支路；两条支路最后都送进同一台回测引擎。</b></div>
+
+<div class="card"><h2>先点破你理解里的三个偏差</h2>
+<div class="err"><b>① 不是「33 个因子喂给 LightGBM」</b>：喂给 LightGBM 的是 <b>28 个特征</b>（<code>DEFAULT_FEATURES</code>），33 是「单因子逐个测」的因子个数，两者不是一回事。<br/>
+<b>② 模型不输出「33 个超额收益」</b>：LightGBM 学出<b>一个模型</b>，对每天每只股票输出<b>一个预测分</b>，拼起来是<b>一张</b> (T,N) 的打分表 <code>pred_mat</code>。<br/>
+<b>③ 「每个因子的收益」跟模型无关</b>：那是把 33 个因子<b>逐个单独</b>当成打分表，各自送进回测引擎各跑一遍（33 次）得到的排行榜。</div>
+</div>
+
+<div class="card"><h2>两条平行支路（代码在 lab/pipeline.py 的 run_pipeline）</h2>
+<div class="branch">
+ <div class="col colA"><div class="big">支路 A：单因子逐个测 <span class="tag ta">不走 LightGBM</span></div>
+  <div class="step"><span class="tag ta">1</span> 从 33 个因子里取 1 个，算出原始矩阵 <code>raw (T,N)</code></div>
+  <div class="arrow">↓ 乘方向 + 中性化 + z-score</div>
+  <div class="step"><span class="tag ta">2</span> 得到<b>一张</b>打分表 <code>z (T,N)</code> <span class="shape">2668 × 1515</span></div>
+  <div class="arrow">↓ 送进回测引擎</div>
+  <div class="step"><span class="tag ta">3</span> 跑 1 次回测 → 得到<b>这一个因子</b>的年化/超额/IC/换手</div>
+  <div class="arrow">↓ 换下一个因子，重复 33 遍</div>
+  <div class="step" style="background:#dbeafe"><b>结果：排行榜 33 行</b>，每行 = 「只按这一个因子选股」的成绩</div>
+ </div>
+ <div class="col colB"><div class="big">支路 B：机器学习 <span class="tag tb">LightGBM 在这里</span></div>
+  <div class="step"><span class="tag tb">1</span> 28 个特征组成 <code>F (28,T,N)</code> + 标签 <code>y_all (T,N)</code></div>
+  <div class="arrow">↓ Walk-Forward 10 折滚动训练</div>
+  <div class="step"><span class="tag tb">2</span> 学出<b>一个</b>模型，预测每段样本外 → 拼成<b>一张</b> <code>pred_mat (T,N)</code> <span class="shape">2668 × 1515</span></div>
+  <div class="arrow">↓ 把这张表当成「第 34 个合成因子」</div>
+  <div class="step"><span class="tag tb">3</span> 送进<b>同一台</b>回测引擎，跑 1 次</div>
+  <div class="arrow">↓</div>
+  <div class="step" style="background:#ede9fe"><b>结果：排行榜里 ML 那 1 行</b>（和 33 个单因子同台比较）</div>
+ </div>
+</div>
+<div class="ok">关键接口就在 <code>run_one_factor(..., precomputed=...)</code>：回测引擎只要求传入一张 <code>(T,N)</code> 打分矩阵，<b>不关心这张矩阵是某个公式算的、还是模型预测的</b>。所以两条支路能共用同一台引擎，且规则 100% 相同。</div>
+</div>
+
+<div class="card"><h2>回测引擎怎么处理这张打分表（lab/backtest.py）</h2>
+<p>打分表 <code>score (T,N)</code>：<b>一行 = 一天，一列 = 一只股票，格子里的数 = 这只股票这一天的分数</b>。分数在单因子支路是因子值（中性化+z-score 后），在 ML 支路是模型预测分。回测<b>只用它给股票排序</b>，不用它当收益数字。</p>
+<div class="formula">每 20 个交易日一个调仓日：<br/>
+  ① 取信号日 s 那一行的分数 <code>score[s]</code>，对当天所有可投股票<b>从大到小排序</b><br/>
+  ② 取前 100 名（Top100，另有 buffer=250 缓冲：已持有且排名≤250 的先留着，降换手）<br/>
+  ③ 次日开盘（t=s+1）等权买入这 100 只，每只仓位 = 总资产 ÷ 100<br/>
+  ④ 涨跌停/停牌不能买卖；扣佣金万三 + 滑点千一 + 印花税<br/>
+  ⑤ 每天按真实股价（后复权开盘/收盘）更新持仓市值 → 净值 equity[t] → 算年化、超额 vs 沪深300、回撤、换手</div>
+
+<h3>拿一个调仓日举个具体例子（示意数字）</h3>
+<table><tr><th class="l">日期</th><th class="l">股票</th><th>当天分数 score[s]</th><th class="l">排序名次</th><th class="l">操作</th></tr>
+<tr><td class="l">2020-05-15</td><td class="l">某股 A</td><td>+2.31</td><td>第 1 名</td><td class="l">买入，等权 1%</td></tr>
+<tr><td class="l">2020-05-15</td><td class="l">某股 B</td><td>+1.87</td><td>第 2 名</td><td class="l">买入，等权 1%</td></tr>
+<tr><td class="l">…</td><td class="l">…</td><td>…</td><td>…</td><td class="l">…</td></tr>
+<tr><td class="l">2020-05-15</td><td class="l">某股 #100</td><td>+0.75</td><td>第 100 名</td><td class="l">买入，等权 1%</td></tr>
+<tr style="background:#fef2f2;color:#dc2626"><td class="l">2020-05-15</td><td class="l">某股 #101</td><td>+0.74</td><td>第 101 名</td><td class="l">不买（分数是"预测分/因子分"，不是"预期收益率"）</td></tr>
+</table>
+<div class="warn"><b>注意排序的对象是「股票」，不是「因子」</b>。你原来想的「按所有超额收益横截面排序」里，容易把两件事搞混：<br/>
+• 横截面排序是对的，但排的是<b>同一天里的 ~694 只股票</b>，按它们各自的分数排；<br/>
+• 分数不是"超额收益数值"，它是<b>相对强弱分</b>（ML 是预测的未来 20 日超额 z-score，单因子是因子标准化值）；<br/>
+• 真正赚到的钱来自这 100 只股票<b>之后真实的股价涨跌</b>，跟分数本身多大无关；分数只决定"买谁"。</div>
+</div>
+
+<div class="card"><h2>所以「每个因子的收益」是怎么跑出来的？</h2>
+<p>非常简单粗暴：<b>把上面那台回测引擎，对 33 个单因子 + 1 个 ML 预测分，各跑一遍</b>（循环 <code>for name in battery: run_one_factor(...)</code>）。</p>
+<div class="formula">dividend_yield 这张打分表 → 回测 1 次 → 扣费超额 +5.82%<br/>
+bp 这张打分表            → 回测 1 次 → 扣费超额 +4.56%<br/>
+vol60 这张打分表         → 回测 1 次 → 扣费超额 +3.59%<br/>
+……（33 个因子各跑 1 次）<br/>
+pred_mat（ML 预测分）这张打分表 → 回测 1 次 → 扣费超额 +2.77%</div>
+<div class="ok">排行榜上的每一行，回答的都是同一个问题：<b>「假如我完全只按这一个分数选股、每 20 天调一次仓、买前 100 只等权持有，扣除交易成本后能赚多少？」</b> ML 那一行只是把「一个因子」换成了「模型合成的一个分数」，规则分毫未变 —— 这就是之前说的「回测流程 100% 固定，唯一变的是因子」。</div>
+</div>
+
+<div class="card"><h2>一句话把整条链子串起来</h2>
+<div class="ok">单因子支路：<b>33 个因子 × (各自算分 → 同一台回测跑 1 次) = 33 行收益</b>；<br/>
+ML 支路：<b>28 个特征 → LightGBM 学出 1 个模型 → 输出 1 张预测分表 → 同一台回测跑 1 次 = 1 行收益</b>。<br/>
+两条支路唯一的交汇点，就是都把一张 <code>(T,N)</code> 打分表交给同一台「按横截面排序选 Top100」的回测引擎。<b>LightGBM 从未参与任何单因子收益的计算。</b></div>
+</div>
+</body></html>

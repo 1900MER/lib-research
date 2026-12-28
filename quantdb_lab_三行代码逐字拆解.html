@@ -1,0 +1,84 @@
+<html><head><meta charset="utf-8"><title>这三行代码到底在算什么</title><style>
+body{font-family:-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px 36px;line-height:1.75}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 8px;color:#1d4ed8;border-left:5px solid #2563eb;padding-left:10px}
+.sub{color:#64748b;font-size:13px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:10px 0}
+code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.big{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:#0f172a;color:#7dd3fc;padding:10px 14px;border-radius:8px;margin:8px 0;overflow-x:auto}
+.big b{color:#fbbf24}
+table{border-collapse:collapse;margin:8px 0;font-size:13px}
+th,td{border:1px solid #e2e8f0;padding:6px 10px;text-align:left}th{background:#f1f5f9}
+.ok{background:#ecfdf5;border-left:4px solid #059669;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.warn{background:#fffbeb;border-left:4px solid #d97706;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+/* 单行时间轴 */
+.tl{position:relative;height:64px;margin:14px 0;background:linear-gradient(90deg,#e0f2fe 0%,#dbeafe 62%,#fef3c7 62%,#fef3c7 74%,#d1fae5 74%,#d1fae5 100%);border-radius:8px;border:1px solid #cbd5e1}
+.pt{position:absolute;top:0;bottom:0;border-left:2px dashed #64748b}
+.pt span{position:absolute;top:-20px;left:0;transform:translateX(-50%);font-size:11px;white-space:nowrap;font-family:ui-monospace,Consolas,monospace;color:#334155}
+.pl{position:absolute;top:24px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap}
+.seg{position:absolute;height:22px;top:34px;border-radius:4px;font-size:11px;color:#fff;text-align:center;line-height:22px;font-weight:700}
+</style></head><body><h1>这三行代码到底在说什么？</h1>
+<div class="sub">逐字拆开，用真实日历日期讲，不用行号绕晕你。</div>
+<div class="card">
+<h2>先记住背景：我们要在 2017-12-20 这天开始"考试"</h2>
+<p>模型要开始预测未来了。为了让它学会预测，我们得先拿<b>过去已经公布答案的样本</b>来训练它。这三行代码干的事就一件：<b>画出"哪些天的数据可以拿来训练"</b>。</p>
+<table><tr><th>符号</th><th>大白话</th><th>真实日期</th></tr>
+<tr><td><code>i0 = 480</code></td><td>考试开始日（第一个预测日）</td><td><b>2017-12-20</b></td></tr>
+<tr><td><code>horizon = 20</code></td><td>一个样本要持有 20 个交易日才知道赚没赚（答案要等 20 天）</td><td>20 个交易日</td></tr>
+<tr><td><code>embargo = 5</code></td><td>额外再留 5 天安全垫</td><td>5 个交易日</td></tr>
+<tr><td><code>1</code></td><td>买入是"第二天开盘"，不是信号当天，所以多算 1 天</td><td>1 个交易日</td></tr></table>
+</div>
+
+<div class="card">
+<h2>先看一个样本的一生：为什么要把 20+1+5 都减掉</h2>
+<p>假设我们想拿 <b>2017-11-14（第 454 个交易日）</b> 这一天的股票当训练样本。它的"答案"什么时候才揭晓？</p>
+<table><tr><th>时刻</th><th>发生了什么</th><th>日期</th></tr>
+<tr><td>信号日 t</td><td>收盘后拿到特征（可投池、因子值都齐了）</td><td>2017-11-14（第 454 天）</td></tr>
+<tr><td>t + 1</td><td>次日开盘买入</td><td>2017-11-15（第 455 天）</td></tr>
+<tr><td>持有 20 个交易日</td><td>拿 20 天，等涨跌发生</td><td>……</td></tr>
+<tr><td>t + 1 + 20</td><td><b>开盘卖出 → 这一天的收益才算出来，答案揭晓！</b></td><td><b>2017-12-13（第 475 天）</b></td></tr>
+<tr><td>再留 5 天安全垫</td><td>缓冲，避免边界对齐误差</td><td>2017-12-13 → 2017-12-20</td></tr>
+<tr><td>i0</td><td>考试开始：模型开始预测</td><td>2017-12-20（第 480 天）</td></tr></table>
+<div class="warn">关键逻辑：<b>如果某个样本的答案在 2017-12-20 之后才揭晓，那在考试这天它还是"未公布的答案"，拿来训练就等于偷看未来</b>。<br/>
+所以要反过来问：最晚哪一天的信号，能保证它的答案在考试开始前 5 天就已全部出来？<br/>
+&emsp;答案必须 ≤ 475（= 480 − 5）→ 而 t 的答案在 t+1+20 出来 → t + 21 ≤ 475 → <b>t ≤ 454</b>。</div>
+<div class="big">tr_hi = i0 − horizon − 1 − embargo = 480 − 20 − 1 − 5 = <b>454</b><br/>
+<span style="color:#94a3b8">翻译：训练样本的信号日，最晚只能到 2017-11-14（第 454 天），再往后的样本答案还没揭晓，不能用。</span></div>
+</div>
+
+<div class="card">
+<h2>第二行：最早从哪天开始？</h2>
+<div class="big">tr_lo = max(160, 454 − 968) = max(160, −514) = <b>160</b></div>
+<table><tr><th>数字</th><th>含义</th></tr>
+<tr><td><code>968</code></td><td>4 年 × 每年 242 个交易日 = 968， 即 <b>训练窗口最多往回看 4 年</b>（太久远的市场规律失效）</td></tr>
+<tr><td><code>454 − 968 = −514</code></td><td>454 往前数 4 年，不够数——数据总共才从 2016-01-04（第 0 天）开始，第 1 折时只有 454 天历史</td></tr>
+<tr><td><code>160</code></td><td>预热期：前 160 个交易日（2016-01-04 ~ 2016-08-25）不用，因为 vol60、mom_20_120 这些因子要攒够历史、上市满一年过滤也要时间</td></tr>
+<tr><td><code>max(160, −514)</code></td><td>取较大的那个 → 从 160 开始，也就是 <b>2016-08-26</b></td></tr></table>
+<div class="ok">等到了第 5、6 折以后，历史攒够了 4 年，<code>tr_hi − 968</code> 就会变成正数并大于 160，这时训练窗口就真的是"滚动的 4 年"，随每折往右滑。第 1 折因为历史不足，只能从 160 起步。</div>
+</div>
+
+<div class="card">
+<h2>第三行：中间到底取哪些天？</h2>
+<div class="big">cand_t = <b>160, 165, 170, …, 450</b> → 共 <b>59 个截面</b>，每 5 个交易日取 1 天</div>
+<p>不是 160~454 每天都取（那样样本重复度高、训练慢），而是<b>每隔 5 个交易日抽 1 天作为"截面日"</b>：</p>
+<div class="tl">
+  <div class="pt" style="left:0%"><span>160 · 2016-08-26</span></div>
+  <div class="pt" style="left:62%"><span>450 · 2017-11-08（上限 454）</span></div>
+  <div class="pt" style="left:74%"><span>480 · 12-20 考试</span></div>
+  <div class="seg" style="left:0%;width:62%;background:#2563eb">160,165,…,450 共 59 个截面（候选训练池）</div>
+  <div class="seg" style="left:62%;width:4%;background:#f59e0b"></div>
+  <div class="seg" style="left:66%;width:8%;background:#f59e0b">5 天垫</div>
+  <div class="seg" style="left:74%;width:26%;background:#059669">样本外预测 1 年</div>
+</div>
+<div class="warn">小更正：上一个回答里我简写成"…, 454"，实际按 5 的倍数取，最后一个截面是 <b>450（2017-11-08）</b>，不是 454。454 只是上限（≤454 的最大 5 的倍数就是 450），共 160,165,…,450 恰好 59 个。</div>
+<p><b>"截面"是什么意思？</b> 一个截面 = 挑中的那一天里，所有可投股票的一组样本。比如 2016-08-26 这天大约 660 只可投股票 → 这一天就贡献约 660 条样本（每行一只股票，28 个特征 + 1 个标签）。59 个截面 × 每截面约 650 只 ≈ <b>38,702 条样本</b>。</p>
+</div>
+
+<div class="card">
+<h2>最后：这 59 个截面还要再切成 train 和 val</h2>
+<p>候选池（59 个截面）不是全拿来 training，还要按时间切一刀做早停验证：</p>
+<table><tr><th>段</th><th>哪些截面</th><th>日期</th><th>样本数</th><th>用途</th></tr>
+<tr><td><b>tr_ts 训练</b></td><td>前 46 个</td><td>2016-08-26 ~ 2017-08-02</td><td>30,293</td><td>拟合树</td></tr>
+<tr><td>隔离带</td><td>跳过 5 个</td><td>间隔 30 个交易日</td><td>—</td><td>防标签泄露</td></tr>
+<tr><td><b>val_ts 验证</b></td><td>末 15% = 8 个</td><td>2017-09-13 ~ 2017-11-08</td><td>5,268</td><td>只做早停</td></tr></table>
+<div class="ok">一句话把三行串起来：<b>从考试日 2017-12-20 往回倒推 26 天找到"最晚还能用的样本日 2017-11-14"，再往前最多看 4 年（这里数据不够，退到预热后的 2016-08-26），在这个区间里每 5 天抽一天，抽出 59 个截面作为候选训练池，最后再切成 train + val。</b></div>
+</div>
+</body></html>

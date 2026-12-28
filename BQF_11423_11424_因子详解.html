@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>BQF_11423 / BQF_11424 因子详解</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:28px 40px;background:#f7f8fa;color:#1f2329;line-height:1.65}
+h1{font-size:24px;margin:0 0 6px}
+.meta{color:#646a73;font-size:13px;margin-bottom:22px}
+h2{font-size:17px;margin:28px 0 8px;border-left:4px solid #d93026;padding-left:10px}
+h3{font-size:14px;margin:16px 0 6px;color:#3370ff}
+p{margin:6px 0}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:12.5px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin:10px 0}
+th{background:#eef2f8;text-align:left;padding:8px 10px;font-weight:600;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid #f0f1f3;vertical-align:top}
+tr:hover td{background:#f5f8ff}
+.pos{color:#d93026;font-weight:700}
+.mono,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+code{background:#eef1f6;padding:1px 5px;border-radius:3px}
+pre{background:#1f2329;color:#e8ecf3;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12.5px;line-height:1.6}
+.formula{background:#fff;border:1px solid #e5e8ef;border-radius:6px;padding:14px 18px;margin:10px 0;font-size:14px}
+.formula .big{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;color:#1f2329;font-weight:600}
+.note{background:#fff8e6;border:1px solid #ffe0a3;border-radius:6px;padding:12px 16px;font-size:13px;margin:14px 0;color:#6b4e00}
+.warn{background:#fff1f0;border:1px solid #ffccc7;border-radius:6px;padding:12px 16px;font-size:13px;margin:14px 0;color:#8c1d18}
+a{color:#3370ff;text-decoration:none}a:hover{text-decoration:underline}
+ul{margin:6px 0;padding-left:22px}li{margin:4px 0}
+</style></head><body>
+<h1>BQF_11423 与 BQF_11424 因子详解</h1>
+<div class="meta">同源双胞胎：长江证券「轨迹变动非流动性」因子的 5 分钟版与日线版 ｜ 数据源：BigQuant 因子库 + 长江证券研报 ｜ 整理时间：2026-12-25</div>
+
+<h2>一、一句话定位</h2>
+<p>这两个是<strong>同一类因子的两个频率版本</strong>：都用「过去 21 个有效交易日的价格轨迹长度 ÷ 累计成交额」衡量股票的非流动性（流动性越差、每亿元成交推动的价格波动越大），<strong>因子值越大，未来收益越高</strong>（方向 +1）。</p>
+<table>
+<tr><th>Ref</th><th>平台名</th><th>展示名</th><th>字段</th><th>频率</th></tr>
+<tr><td><code>BQF_11423</code></td><td class="mono">frontier_illiq_track_5m_ab94bee9</td><td>长江高频交易行为因369</td><td class="mono">illiq_track_5m</td><td>5 分钟</td></tr>
+<tr><td><code>BQF_11424</code></td><td class="mono">frontier_illiq_track_1d_29887b12</td><td>长江高频交易行为因370</td><td class="mono">illiq_track_1d</td><td>日线</td></tr>
+</table>
+<p>共同出处：覃川桃、郑起，2019-08-10，<a href="https://bigquant.com/papers/3d633739-74d2-42e3-a8f3-14134ef0307c">长江证券《基础因子研究（十）：高频因子（五），高频因子和交易行为》</a>表 3。在 BigQuant 中归入因子库 <code>platform/股票/前沿复现/长江证券</code>，标签 <code>frontier / official</code>，<code>approved + public</code>。</p>
+
+<h2>二、公式与改进逻辑</h2>
+<h3>经典 Amihud (2002) 非流动性</h3>
+<div class="formula"><span class="big">ILLIQ = mean( |R<sub>t</sub>| / Amount<sub>t</sub> )</span><br>含义：每成交 1 亿元引起的价格绝对变动，衡量价格冲击。缺陷是<strong>周期错配</strong>——日内价格来回震荡，用日收益率只看到净变动，会低估真实交易成本。</div>
+<h3>长江「轨迹变动法」改进</h3>
+<div class="formula"><span class="big">illiq_track = log ∏ (1 + |R<sub>t</sub>|) / Σ Amount<sub>t</sub></span>，过去 21 个有效交易日<br>
+<span style="color:#646a73">分子 ≈ Σ|R<sub>t</sub>|，即把区间内每一段价格移动的「轨迹长度」累加起来；分母为同期累计成交额（亿元）。</span></div>
+<p>两者唯一区别在 <code>R<sub>t</sub></code> 与 <code>Amount<sub>t</sub></code> 的取样频率：</p>
+<ul>
+<li><strong>BQF_11423（5m）</strong>：把 21 天拆成全部 5 分钟 K 线，逐段累加 <code>|5分钟收益|</code>，除以 21 天 5 分钟成交额之和。能捕捉日内往返波动，路径感知更精细。</li>
+<li><strong>BQF_11424（1d）</strong>：用 21 个日收益率、21 个日成交额，相当于把传统 Amihud 的「均值」改成「累计轨迹 / 累计成交额」的日频版本。</li>
+</ul>
+<p>经济直觉：低流动性股票需要更高的风险溢价来补偿交易冲击，因此<strong>非流动性高 → 未来收益高</strong>；研报与平台给出的因子方向均为 <code>1</code>（保留原始值，不取反）。</p>
+
+<h2>三、BigQuant 平台复现指标（只列多头）</h2>
+<p class="sub" style="color:#646a73;font-size:12px">口径：全 A 股、开盘价、20 日调仓、未做风格中性化（raw）；分析区间 2021-01-01 起至数据截至日；「多头年化超额净收益」= 多头组合相对基准扣成本后的年化超额（<code>long_excess_annual_net</code>）。按你的要求不列多空收益。</p>
+<table>
+<tr><th>指标</th><th>BQF_11423 · 5m</th><th>BQF_11424 · 1d</th><th>谁更强</th></tr>
+<tr><td><b>多头年化超额净收益</b></td><td class="pos">29.26%</td><td class="pos">27.04%</td><td>5m 高 2.22pct</td></tr>
+<tr><td>rank IC</td><td class="pos">0.1053</td><td class="pos">0.0964</td><td>5m</td></tr>
+<tr><td>rank ICIR</td><td class="pos">0.675</td><td class="pos">0.597</td><td>5m</td></tr>
+<tr><td>年化换手</td><td>3.72x</td><td>3.93x</td><td>5m 略低</td></tr>
+<tr><td>平均覆盖率</td><td>98.81%</td><td>99.24%</td><td>1d 略高</td></tr>
+<tr><td>分析窗口</td><td>2021-01-01 ~ 2026-10-15（1399 日）</td><td>2021-01-01 ~ 2026-11-02（1411 日）</td><td>—</td></tr>
+<tr><td>因子值截至</td><td>2026-10-25</td><td>2026-12-01</td><td>1d 更新更及时</td></tr>
+<tr><td>源研报记录 IC / IR / 多头年化</td><td>0.0267 / 0.3121 / 27.64%</td><td>0.0218 / 0.2733 / 25.79%</td><td>5m</td></tr>
+</table>
+<p><strong>结论：在这段 2021–2026 的平台复现里，5 分钟版（BQF_11423）在多头收益、IC、ICIR、换手四项上全面小幅领先；日线版（BQF_11424）只在覆盖率与数据更新上略占优。</strong>两者高度同源，不宜同时等权堆进组合，选一个即可。</p>
+
+<h2>四、研报原版 vs 平台复现：数字为何差这么多</h2>
+<table>
+<tr><th>口径</th><th>轨迹 5 分钟</th><th>轨迹日线</th><th>说明</th></tr>
+<tr><td>研报表 3（2019 研报，月度 IC / IC_IR）</td><td class="pos">IC 9.54% / IR 56.17%，规模中性后 IR 1.55</td><td class="pos">IC 9.30% / IR 54.34%</td><td>原始 IC 为月度、未中性化前</td></tr>
+<tr><td>研报全 A 股回测（规模中性后，年化超额 / 信息比）</td><td class="pos">9.38% / 1.44</td><td class="pos">9.70% / 1.55</td><td>剥离规模后的纯 alpha 估计</td></tr>
+<tr><td>BigQuant 平台复现（2021–2026，未中性化，多头年化超额）</td><td class="pos">29.26%</td><td class="pos">27.04%</td><td>含风格 / 市值暴露</td></tr>
+</table>
+<div class="warn"><b>关键：平台诊断标签为 <code>STYLE_DRIVEN</code> + <code>SIZE_DRIVEN</code>（两个因子都是）。</b>非流动性因子天然与市值强负相关——市值越小、成交越淡，因子值越大。因此 29.26% / 27.04% 里包含相当可观的「小市值 + 低流动性」风格 Beta，并非纯 Alpha。研报剥离规模后年化超额只有 9.4%~9.7%（信息比 1.44~1.55），这才更接近中性化后的真实选股能力。实盘若直接按原始值做多头，本质上是在做小盘暴露，遇到 2017 年、2024 年初这类微盘股流动性踩踏会大幅回撤。</div>
+
+<h2>五、怎么用</h2>
+<p><strong>取值 SQL</strong>（两因子共用同一张表）：</p>
+<pre>SELECT date, instrument, illiq_track_5m, illiq_track_1d
+FROM cn_stock_factors_hf_cj_trading_behavior
+WHERE date BETWEEN '2021-01-01' AND '2026-12-01';</pre>
+<p><strong>权限门槛（务必注意）</strong>：该表 <code>cn_stock_factors_hf_cj_trading_behavior</code> 属 <code>/量化因子/研报因子</code>，访问级别 <code>m2</code>——需要 <a href="https://bigquant.com/pricing">Max 2 会员，或单独购买 ¥2,153/年</a>。也就是说，即使开通了「数据 SDK 权限」，会员等级不够仍读不到这张表；此外 MCP 的 <code>factor_values</code> 也依赖数据 SDK 权限。当前免费档只能看目录与元数据。</p>
+<p><strong>构建多头组合的建议</strong>：</p>
+<ul>
+<li>对因子做<strong>市值 + 行业中性化</strong>（研报采用线性剥离规模；平台分析矩阵亦测试了 <code>neutralize=size+industry</code> 与 <code>style</code>），再按中性化后的因子值选多头，剥离微盘 Beta。</li>
+<li>20 日调仓、年化换手约 3.7~3.9x，需按万三佣金 + 千一印花税核算净收益，高频因子对成本敏感。</li>
+<li>研报指出高频因子尾部风险集中爆发（2006、2013、2014、2017），且与博弈、特异率等因子存在相互解释；<strong>建议与低相关因子（如估值、质量、红利）等权合成</strong>，不宜单独重仓。</li>
+<li>两个版本选其一即可：偏重日内交易行为信息、追求更高 IC 选 <code>BQF_11423</code>；更看重数据稳定与更新及时选 <code>BQF_11424</code>。</li>
+</ul>
+<div class="note"><b>口径提醒</b>：以上均为历史回测结果，研报样本止于 2019 年、平台复现始于 2021 年，两段区间结论并不完全一致（研报日线版更优，平台 5m 版更优），说明因子表现对市场结构敏感。历史 IC 与多头超额不代表未来有效。</div>
+</body></html>

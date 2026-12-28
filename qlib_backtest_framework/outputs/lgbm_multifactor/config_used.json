@@ -1,0 +1,115 @@
+{
+  "provider_uri": "/workspace/qlib_project/qlib_data/cn_data",
+  "region": "cn",
+  "benchmark": "SH000300",
+  "account": 10000000,
+  "data_start": "2015-09-01",
+  "backtest_start": "2023-01-03",
+  "backtest_end": "2024-03-26",
+  "train_start": "2016-01-01",
+  "train_end": "2021-12-31",
+  "valid_start": "2022-01-01",
+  "valid_end": "2022-12-31",
+  "label_horizon": 2,
+  "exchange_kwargs": {
+    "freq": "day",
+    "deal_price": "close",
+    "open_cost": 0.0005,
+    "close_cost": 0.0015,
+    "min_cost": 5,
+    "limit_threshold": 0.095
+  },
+  "industry_csv": "/workspace/qlib_backtest_framework/data/industry_map.csv",
+  "industry_ridge": 1.0,
+  "cache_dir": "/workspace/qlib_backtest_framework/.cache",
+  "output_dir": "/workspace/qlib_backtest_framework/outputs",
+  "_config_path": "/workspace/qlib_backtest_framework/configs/lgbm_multifactor.yaml",
+  "name": "lgbm_multifactor",
+  "desc": "LightGBM 机器学习策略（8个特征，训练2016-2021/验证2022，测试2023-2024.03）",
+  "factors": [
+    {
+      "name": "mom20",
+      "direction": 1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "rev5",
+      "direction": -1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "illiq_track_1d",
+      "direction": 1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "vol20",
+      "direction": -1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "turn20",
+      "direction": -1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "bp",
+      "direction": 1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "corr_pv",
+      "direction": -1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    },
+    {
+      "name": "ln_mktcap",
+      "direction": -1,
+      "preprocess": {
+        "winsorize": true,
+        "neutralize": [],
+        "standardize": true
+      }
+    }
+  ],
+  "signal": {
+    "type": "lgbm",
+    "params": {
+      "num_leaves": 15,
+      "learning_rate": 0.03,
+      "min_child_samples": 200
+    }
+  },
+  "portfolio": {
+    "topk": 8,
+    "n_drop": 2
+  }
+}

@@ -1,0 +1,90 @@
+<html><head><meta charset="utf-8"><title>换手率为什么这么高、怎么降</title><style>
+body{font-family:-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px 36px;line-height:1.7}
+h1{font-size:23px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px;color:#1d4ed8;border-left:5px solid #2563eb;padding-left:10px}
+h3{font-size:15px;margin:14px 0 4px;color:#334155}.sub{color:#64748b;font-size:13px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:10px 0}
+code{background:#f1f5f9;padding:1px 6px;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
+th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:right}th{background:#f1f5f9}td.l,th.l{text-align:left}
+td.pos{color:#dc2626;font-weight:700}td.neg{color:#059669;font-weight:700}
+.ok{background:#ecfdf5;border-left:4px solid #059669;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.warn{background:#fffbeb;border-left:4px solid #d97706;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.formula{background:#f1f5f9;border-radius:6px;padding:8px 12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin:8px 0}
+.big{font-size:16px;font-weight:700;color:#1d4ed8;text-align:center;padding:10px;background:#eff6ff;border-radius:8px;margin:10px 0}
+.barwrap{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px;font-family:ui-monospace,Consolas,monospace}
+.barlbl{width:150px;text-align:right;color:#334155}.bar{height:18px;border-radius:4px;background:#2563eb}
+.barv{font-weight:700}
+</style></head><body>
+<h1>每 20 日才换一次仓，为什么换手能到 700%？怎么降？</h1>
+<div class="sub">所有数字均为框架真实运行结果（中证800、Top100、含市值+行业中性化、扣费口径）。</div>
+
+<div class="card"><h2>一、先把「换手率」这个词的口径掰正</h2>
+<p>你脑子里的"换手"可能是"换仓的频率"（20 天一次），但报告里的<b>「年化单边换手」= 每次调仓换掉多少仓位 × 一年调几次</b>，它不是频率，是<b>累计成交量相对本金的倍数</b>。</p>
+<div class="big">年化单边换手 ≈ （一次调仓换掉的股票比例）×（一年调仓次数 ≈ 242 ÷ 20 ≈ 12.1 次）</div>
+<p>公式来自 <code>backtest.py</code>：每个调仓日统计 <code>traded / eq_open</code>（当天成交额 ÷ 开盘总资产），对全段求均值再 ×242 年化。所以<b>哪怕一年只调 12 次，只要每次几乎全换，年化换手照样破 700%</b>。</p>
+</div>
+
+<div class="card"><h2>二、为什么高换手因子「每次几乎全换」？看真实留仓率</h2>
+<p>每个调仓日选分数最高的 Top100，下一次调仓日再选一次，对比两期 Top100 有多少只股票重合：</p>
+<table><tr><th class="l">因子</th><th>相邻两期 Top100 留仓率</th><th>每次换掉</th><th>×12.1 ≈ 理论年化</th><th>引擎实测年化单边换手</th></tr>
+<tr><td class="l">bp（账面市值比）</td><td>85.0%</td><td>15.0%</td><td>182%</td><td>88%</td></tr>
+<tr><td class="l">dividend_yield（股息率）</td><td>80.1%</td><td>19.9%</td><td>241%</td><td>118%</td></tr>
+<tr><td class="l">vol60（60日低波）</td><td>68.0%</td><td>32.0%</td><td>388%</td><td>192%</td></tr>
+<tr style="background:#fef2f2"><td class="l">rev20（20日反转）</td><td><b>16.0%</b></td><td><b>84.0%</b></td><td>1016%</td><td><b>765%</b></td></tr>
+<tr style="background:#fef2f2"><td class="l">corr_pv10（量价背离）</td><td><b>18.0%</b></td><td><b>82.0%</b></td><td>992%</td><td><b>704%</b></td></tr>
+<tr style="background:#fef2f2"><td class="l">rsi6（RSI6）</td><td><b>15.7%</b></td><td><b>84.3%</b></td><td>1020%</td><td><b>770%</b></td></tr>
+<tr style="background:#fef2f2"><td class="l">vol_ratio20（量比）</td><td><b>12.3%</b></td><td><b>87.7%</b></td><td>1061%</td><td><b>825%</b></td></tr>
+</table>
+<div class="warn"><b>根因：因子「排名稳不稳」</b>。股息率、PB 是慢变量，一家公司的高股息/低估值状态能维持几个月，下个月 Top100 里 80%~85% 还是老面孔；而 rev20、rsi6、量比描述的是<b>最近几天的涨跌和量能</b>，20 天后排名彻底洗牌，Top100 只剩 12%~18% 是旧的，等于每次调仓把 8 成持仓全倒腾一遍。<br/>
+（引擎实测值低于"理论值"，是因为有 <code>buffer=250</code> 缓冲和 5% 权重阈值在压制换手，下面细讲。）</div>
+</div>
+
+<div class="card"><h2>三、一次调仓到底怎么换的（backtest.py 的真实流程）</h2>
+<div class="formula">信号日 s（收盘出分）→ 执行日 t=s+1（次日开盘成交）：<br/>
+  ① score[s] 对当天可投股票从大到小排序 → rank<br/>
+  ② <b>buffer=250 缓冲</b>：已持有且排名 ≤250 的旧股票优先留仓（rank 在 100~250 的老持仓不卖）<br/>
+  ③ 再用排名最靠前的新股票把持仓补到 Top100<br/>
+  ④ <b>先卖</b>不在目标里的（涨跌停/停牌卖不掉就强制留）<br/>
+  ⑤ <b>后买</b>：目标等权 <code>slot = 总资产 ÷ 100</code>；偏离 slot 超过 5% 才调，避免小额反复买卖<br/>
+  ⑥ 扣成本：卖出 佣金万三+滑点千一+印花税，买入 佣金万三+滑点千一</div>
+<div class="ok">注意 buffer=250 已经是在降换手了：它给旧持仓"放宽到 250 名"的免死金牌。但对 rev20 这类排名剧烈抖动的因子，旧持仓一口气跌出 250 名外，buffer 也救不住，所以照样 765%。</div>
+</div>
+
+<div class="card"><h2>四、怎么把换手降下去？三种手段真实实测</h2>
+<p>以两个典型高换手因子为例，看每种手段对「换手 / 扣费超额 vs 沪深300」的影响：</p>
+<h3>rev20（基线：换手 765%，超额 −2.41%）</h3>
+<table><tr><th class="l">手段</th><th>年化换手</th><th>扣费超额300</th><th>最大回撤</th></tr>
+<tr style="background:#fef2f2"><td class="l">基线（20日 / Top100 / buffer250）</td><td>765%</td><td class="neg">−2.41%</td><td>−50.9%</td></tr>
+<tr><td class="l">调仓周期 20 → 40 日</td><td>375%</td><td class="neg">−3.18%</td><td>−46.1%</td></tr>
+<tr><td class="l">调仓周期 20 → 60 日</td><td>259%</td><td class="neg">−0.07%</td><td>−42.3%</td></tr>
+<tr><td class="l">buffer 250 → 600</td><td>230%</td><td class="neg">−0.74%</td><td>−46.7%</td></tr>
+<tr style="background:#ecfdf5"><td class="l"><b>buffer 250 → 1000（几乎不换）</b></td><td><b>68%</b></td><td class="pos"><b>+1.21%</b></td><td>−37.6%</td></tr>
+<tr><td class="l">因子分数 20 日平滑</td><td>625%</td><td class="neg">−1.52%</td><td>−48.4%</td></tr>
+<tr><td class="l">因子分数 60 日平滑</td><td>340%</td><td class="neg">−3.82%</td><td>−45.0%</td></tr>
+</table>
+<h3>corr_pv10（基线：换手 704%，超额 +2.98%）</h3>
+<table><tr><th class="l">手段</th><th>年化换手</th><th>扣费超额300</th><th>最大回撤</th></tr>
+<tr style="background:#fef2f2"><td class="l">基线（20日 / Top100 / buffer250）</td><td>704%</td><td class="pos">+2.98%</td><td>−36.3%</td></tr>
+<tr><td class="l">调仓周期 20 → 40 日</td><td>367%</td><td class="pos">+2.16%</td><td>−35.8%</td></tr>
+<tr style="background:#ecfdf5"><td class="l"><b>调仓周期 20 → 60 日</b></td><td><b>254%</b></td><td class="pos"><b>+3.60%</b></td><td>−35.6%</td></tr>
+<tr><td class="l">buffer 250 → 600</td><td>188%</td><td class="pos">+2.84%</td><td>−37.3%</td></tr>
+<tr><td class="l">buffer 250 → 1000</td><td>57%</td><td class="pos">+2.61%</td><td>−35.9%</td></tr>
+<tr style="background:#ecfdf5"><td class="l"><b>因子分数 60 日平滑</b></td><td><b>275%</b></td><td class="pos"><b>+3.48%</b></td><td>−33.5%</td></tr>
+</table>
+<div class="ok"><b>结论非常干净</b>：降换手确实能把"被成本吃掉的收益"救回来。<br/>
+• <code>rev20</code> 把 buffer 拉到 1000，换手 765%→68%，超额直接从 <b>−2.41% 翻正到 +1.21%</b>；<br/>
+• <code>corr_pv10</code> 把调仓拉长到 60 日或分数 60 日平滑，换手 704%→254%/275%，超额反而从 +2.98% <b>升到 +3.60%/+3.48%</b>，回撤还更小。<br/>
+说明这些因子<b>本来是有 alpha 的，只是被高频交易成本磨没了</b>。</div>
+<div class="warn">但降换手有代价：<code>buffer=1000</code> 太极端，等于把持仓"焊死"、选股信号几乎失效，只对个别因子凑巧好看；<code>调仓拉长到 60 日</code> 是更稳健的通用做法（换手直接 ÷3，信号持有期也跟着对齐）。最根本的办法还是<b>换用慢变量因子（股息率、PB、低波）或 ML 综合分</b>——它们天生排名稳，不用靠强行锁仓压换手。</div>
+</div>
+
+<div class="card"><h2>五、命令行怎么改（不用动代码）</h2>
+<div class="formula"># 调仓周期拉长到 60 日（换手约 ÷3，IC 持有期自动对齐）
+python run_lab.py --mode single --factor corr_pv10 --set backtest.rebalance_days=60
+# 加大换手缓冲
+python run_lab.py --mode single --factor rev20 --set backtest.buffer=600
+# 组合：降换手 + 提高单只集中度
+python run_lab.py --mode all --set backtest.rebalance_days=40 --set backtest.topk=50</div>
+<p>若想从源头平滑因子本身，可以在 <code>factors.py</code> 里给因子套一层 <code>O.ts_mean(..., 20)</code>（对原始因子值做 20 日均值），或用 <code>--plugin</code> 写一个平滑版自定义因子，框架其余部分零改动。</p>
+</div>
+</body></html>

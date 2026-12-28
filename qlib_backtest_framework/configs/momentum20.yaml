@@ -1,0 +1,15 @@
+extends: base.yaml
+name: momentum20
+desc: 20日动量（经典量价对照策略）
+factors:
+- name: mom20
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+signal:
+  type: blend
+portfolio:
+  topk: 8
+  n_drop: 2

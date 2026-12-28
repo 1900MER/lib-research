@@ -1,0 +1,32 @@
+# 全局基础配置：所有策略 YAML 通过 extends: base.yaml 继承并覆盖
+provider_uri: /workspace/qlib_project/qlib_data/cn_data   # qlib 二进制数据目录
+region: cn
+benchmark: SH000300            # 业绩比较基准（沪深300）
+account: 10000000              # 初始资金 1000 万
+
+# 数据拉取范围（需早于回测区间，给因子留计算窗口；训练模型需更早的数据）
+data_start: "2015-09-01"
+# 回测区间：35 只股票在这段区间 100% 完整覆盖（无幸存者偏差）
+backtest_start: "2023-01-03"
+backtest_end: "2024-03-26"
+
+# 机器学习训练 / 验证切分（仅 signal.type=lgbm 使用，严格早于回测区间，防未来函数）
+train_start: "2016-01-01"
+train_end: "2021-12-31"
+valid_start: "2022-01-01"
+valid_end: "2022-12-31"
+label_horizon: 2               # 标签：T+1 收盘买入到 T+2 收盘卖出 -> Ref($close,-2)/Ref($close,-1)-1
+
+# 交易与撮合成本设置（传给 qlib Exchange）
+exchange_kwargs:
+  freq: day
+  deal_price: close            # 收盘价成交
+  open_cost: 0.0005            # 买入佣金万五（含规费近似）
+  close_cost: 0.0015           # 卖出佣金万五 + 印花税千一
+  min_cost: 5                  # 最低 5 元
+  limit_threshold: 0.095       # 涨跌停阈值，涨停买不进/跌停卖不出
+
+industry_csv: /workspace/qlib_backtest_framework/data/industry_map.csv
+industry_ridge: 1.0            # 行业哑变量岭回归正则强度（样本池小、行业稀疏时防吸收过度）
+cache_dir: /workspace/qlib_backtest_framework/.cache
+output_dir: /workspace/qlib_backtest_framework/outputs

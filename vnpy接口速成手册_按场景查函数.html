@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>VeighNa 接口速成手册 · 按场景查函数（输入→干什么→输出）</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--txt:#e6edf3;--sub:#8b949e;--accent:#58a6ff;--gold:#e3b341;--green:#3fb950;--purple:#bc8cff;--red:#f85149}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:14px}
+.wrap{max-width:1150px;margin:0 auto;padding:34px 22px 70px}
+h1{font-size:29px;margin:0 0 8px}h1 .em{color:var(--accent)}
+.lead{color:var(--sub);font-size:15px;margin-bottom:20px}
+.meta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px;font-size:12px;color:var(--sub)}
+.meta span{background:var(--card);border:1px solid var(--border);padding:5px 12px;border-radius:20px}
+.toc{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:28px}
+.toc b{color:var(--gold)}.toc a{color:var(--accent);text-decoration:none;margin:0 10px;font-size:13px;white-space:nowrap}.toc a:hover{text-decoration:underline}
+h2{font-size:20px;margin:38px 0 4px;padding:8px 0 8px 14px;border-left:4px solid var(--accent);background:linear-gradient(90deg,#58a6ff12,transparent)}
+h2 .n{color:var(--accent)}
+.scene{color:var(--sub);font-size:13px;margin:0 0 14px 18px}
+h3{font-size:15px;color:var(--gold);margin:20px 0 8px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:12.5px;margin:12px 0}
+th{background:#1c2128;color:var(--sub);text-align:left;padding:9px 11px;font-weight:600;white-space:nowrap}
+td{padding:9px 11px;border-top:1px solid var(--border);vertical-align:top}
+tr:hover td{background:#1c2128}
+code{background:#21262d;border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-size:12px;color:#79c0ff;font-family:"SFMono-Regular",Consolas,monospace;white-space:nowrap}
+.fn{color:#d2a8ff;font-weight:600}
+.ty{color:var(--green);font-size:11.5px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin:12px 0}
+pre{background:#010409;border:1px solid var(--border);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:12px;color:#c9d1d9;line-height:1.6;margin:10px 0}
+pre .k{color:var(--purple)}pre .s{color:#a5d6ff}pre .c{color:#6e7681}pre .f{color:#d2a8ff}
+.note{border-left:3px solid var(--gold);background:#e3b34112;padding:10px 15px;margin:12px 0;border-radius:0 8px 8px 0;font-size:13px}
+.note.b{border-color:var(--accent);background:#58a6ff12}
+.note.g{border-color:var(--green);background:#3fb95012}
+.note.r{border-color:var(--red);background:#f8514912}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:11px;font-weight:600;margin-right:5px}
+.t1{background:#1f6feb33;color:var(--accent)}.t2{background:#8957e533;color:var(--purple)}.t3{background:#23863633;color:var(--green)}.t4{background:#9e6a0333;color:var(--gold)}
+.three{display:grid;grid-template-columns:15% 42% 43%;gap:0}
+.three>div{padding:8px 10px;border-top:1px solid var(--border)}
+.hdrow{background:#1c2128;font-weight:600;color:var(--sub)}
+.foot{margin-top:44px;color:var(--sub);font-size:12px;border-top:1px solid var(--border);padding-top:18px}
+code{background:#21262d;border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-size:12px;color:#79c0ff;font-family:"SFMono-Regular",Consolas,monospace}
+.hl{color:var(--gold);font-weight:700}
+@media(max-width:760px){.toc a{display:inline-block;margin:4px 8px 4px 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>VeighNa（vnpy）<span class="em">接口速成手册</span></h1>
+<div class="lead">按"我想干什么"分场景，逐个函数说明 <b style="color:var(--accent)">输入什么 → 干什么 → 输出什么</b>。所有签名核对自 vnpy 4.x 源码（gateway.py / object.py / engine.py / backtesting.py / database.py / datafeed.py）。</div>
+<div class="meta">
+<span>🎯 5 大场景</span><span>📐 函数签名逐个核实</span><span>🔑 输入输出全标注</span><span>📅 2026-12-12</span>
+</div>
+
+<div class="toc">
+<b>快速跳转：</b>
+<a href="#s0">场景0 启动框架</a>
+<a href="#s1">场景1 连行情/下单</a>
+<a href="#s2">场景2 写CTA策略</a>
+<a href="#s3">场景3 回测</a>
+<a href="#s4">场景4 数据存取</a>
+<a href="#s5">场景5 数据对象速查</a>
+</div>
+
+<div class="note" style="border-left:3px solid var(--accent);background:#58a6ff12;padding:12px 18px;border-radius:0 8px 8px 0;margin-bottom:24px">
+<b>阅读约定：</b>表格三列分别是 <span class="t1">输入</span>（参数：类型）、<span class="t2">干什么</span>、<span class="t3">输出</span>（返回值）。<code>vt_xxx</code> 前缀 = vnpy 本地唯一 ID（如 <code>rb2401.SHFE</code>、<code>CTP.123456</code>），<code>xxx</code> 是券商/交易所原始 ID。
+</div>
+
+<h2 id="s0"><span class="n">场景 0｜</span>启动框架：搭起事件引擎 + 主引擎</h2>
+<p class="scene">任何操作的前提。先造引擎、装网关、装应用，然后才能谈别的。</p>
+
+<table>
+<thead><tr class="hdrow"><th style="width:15%">函数</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">EventEngine()</span></td><td>输入：<code>interval=1</code>（定时器秒数）。创建事件队列 <code>Queue</code>、handler 注册表；<code>start()</code> 启动两条线程（消费事件 + 每 interval 秒发一次定时器事件）</td><td><span class="ty">EventEngine 对象</span>；无返回值的方法：<code>start()/stop()</code> 开关，<code>put(event)</code> 投事件，<code>register(type,handler)/unregister(...)</code> 订阅/退订</td></tr>
+<tr><td><span class="fn">MainEngine(event_engine)</span></td><td>输入：可选的事件引擎（None 则自建）。<code>__init__</code> 里自动 <code>start()</code> 事件引擎，并创建 Log/Oms/Email/Wechat 四个内置引擎</td><td><span class="ty">MainEngine 对象</span>；其 <code>.gateways/.engines/.apps</code> 三个字典装着所有组件</td></tr>
+<tr><td><span class="fn">add_gateway(cls, name)</span></td><td>输入：网关类（如 <code>CtpGateway</code>）、可选自定义名（默认用类的 <code>default_name</code>）。实例化网关，登记到 <code>gateways</code>，并把它支持的交易所并入全集</td><td><span class="ty">BaseGateway 实例</span>；之后可用 <code>get_gateway(name)</code> 取回</td></tr>
+<tr><td><span class="fn">add_app(cls)</span></td><td>输入：应用类（如 <code>CtaStrategyApp</code>）。实例化 App，并调用 <code>add_engine(app.engine_class)</code> 自动创建对应功能引擎</td><td><span class="ty">BaseEngine 实例</span>（如 CtaEngine）</td></tr>
+<tr><td><span class="fn">get_engine(name)</span></td><td>输入：引擎名字符串（<code>"oms"</code>/<code>"cta_strategy"</code>/<code>"log"</code>…）</td><td><span class="ty">BaseEngine 或 None</span>（找不到会写日志）</td></tr>
+</tbody>
+</table>
+
+<pre><span class="c"># 最小启动模板（脚本方式）</span>
+<span class="k">from</span> vnpy.event <span class="k">import</span> EventEngine
+<span class="k">from</span> vnpy.trader.engine <span class="k">import</span> MainEngine
+<span class="k">from</span> vnpy_ctp <span class="k">import</span> CtpGateway
+<span class="k">from</span> vnpy_ctastrategy <span class="k">import</span> CtaStrategyApp
+
+ee = EventEngine(); ee.start()
+me = MainEngine(ee)
+me.add_gateway(CtpGateway)
+me.add_app(CtaStrategyApp)   <span class="c"># 自动建好 CtaEngine</span>
+<span class="c"># 用完 me.close() 会依次停事件引擎、关所有 engine 和 gateway</span></pre>
+
+<h2 id="s1"><span class="n">场景 1｜</span>连行情 / 下单：操作交易接口</h2>
+<p class="scene">分两条路：<b>交易员视角</b>用 MainEngine 的门面方法（最常用）；<b>写网关的人视角</b>继承 BaseGateway 实现抽象方法。</p>
+
+<h3>1.1 使用者视角：MainEngine 门面方法</h3>
+<table>
+<thead><tr class="hdrow"><th style="width:15%">函数</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">connect(setting, name)</span></td><td>输入：配置字典（地址/账号/密码等）、网关名（如 <code>"CTP"</code>）。按名字找到网关并调用其 <code>connect</code> 登录</td><td>无返回值。成功后网关会通过事件推送合约/账户/持仓/委托</td></tr>
+<tr><td><span class="fn">subscribe(req, name)</span></td><td>输入：<code>SubscribeRequest(symbol, exchange)</code>、网关名。订阅某合约 tick 推送</td><td>无返回值。之后 tick 通过 <code>EVENT_TICK</code> 持续推送</td></tr>
+<tr><td><span class="fn">send_order(req, name)</span></td><td>输入：<code>OrderRequest(symbol,exchange,direction,type,volume,price,offset)</code>、网关名。转发给网关下单</td><td><span class="ty">str：vt_orderid</span>（如 <code>CTP.123</code>），失败返回空串</td></tr>
+<tr><td><span class="fn">cancel_order(req, name)</span></td><td>输入：<code>CancelRequest(orderid,symbol,exchange)</code>、网关名。撤单</td><td>无返回值</td></tr>
+<tr><td><span class="fn">query_history(req, name)</span></td><td>输入：<code>HistoryRequest(symbol,exchange,start,end,interval)</code>、网关名。查网关历史 K 线（多数网关不支持）</td><td><span class="ty">list[BarData]</span>（不支持返回空列表）</td></tr>
+<tr><td><span class="fn">get_tick / get_order / get_trade / get_position / get_account / get_contract</span></td><td>输入：<code>vt_xxx</code> 字符串。从 OmsEngine 的实时缓存字典里取最新对象（不查网络）</td><td><span class="ty">对应 Data 对象或 None</span></td></tr>
+<tr><td><span class="fn">get_all_ticks / get_all_orders / get_all_positions...</span></td><td>输入：无。取某类全部缓存对象</td><td><span class="ty">list[Data]</span></td></tr>
+</tbody>
+</table>
+
+<h3>1.2 开发者视角：继承 BaseGateway 要实现的方法</h3>
+<table>
+<thead><tr class="hdrow"><th style="width:15%">方法（抽象）</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出 / 你必须做的事</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">connect(setting)</span></td><td>输入：配置字典。连服务器、登录；然后查询并 <code>on_contract/on_account/on_position/on_order/on_trade</code> 回报</td><td>无返回。失败要 <code>write_log</code></td></tr>
+<tr><td><span class="fn">subscribe(req)</span></td><td>输入：<code>SubscribeRequest</code>。向柜台订阅 tick</td><td>无返回。数据通过 <code>on_tick</code> 推</td></tr>
+<tr><td><span class="fn">send_order(req)</span></td><td>输入：<code>OrderRequest</code>。用 <code>req.create_order_data(orderid, gateway_name)</code> 造 OrderData → 发给柜台 → 设 SUBMITTING/REJECTED → <code>on_order</code></td><td><span class="ty">str：vt_orderid</span></td></tr>
+<tr><td><span class="fn">cancel_order(req)</span></td><td>输入：<code>CancelRequest</code>。向柜台发撤单</td><td>无返回，状态由 <code>on_order</code> 回报</td></tr>
+<tr><td><span class="fn">query_account() / query_position()</span></td><td>输入：无。主动查账户资金 / 持仓</td><td>无返回，结果用 <code>on_account/on_position</code> 推</td></tr>
+<tr><td><span class="fn">close()</span></td><td>输入：无。断开连接、释放资源</td><td>无返回</td></tr>
+<tr><td><span class="fn">on_tick/on_order/on_trade/on_position/on_account/on_contract</span></td><td>输入：对应 <code>XxxData</code> 对象。<b>由你主动调用</b>，把柜台回调转成 vnpy 事件</td><td>无返回。内部 <code>Event(...)</code> 投队列，且额外推一个带 vt_symbol/vt_orderid 后缀的细化事件</td></tr>
+<tr><td><span class="fn">query_history(req)</span></td><td>输入：<code>HistoryRequest</code>。可选实现，查历史 K 线</td><td><span class="ty">list[BarData]</span>，基类默认返回空</td></tr>
+</tbody>
+</table>
+<div class="note">⚠️ 网关方法必须<b>线程安全、非阻塞、断线自动重连</b>；传给 <code>on_xxx</code> 的对象之后不可再改（要用 <code>copy.copy</code>）——这是 BaseGateway 源码里写明的硬约束。</div>
+
+<h2 id="s2"><span class="n">场景 2｜</span>写 CTA 策略：继承 CtaTemplate</h2>
+<p class="scene">你只写策略逻辑，回调由引擎触发。核心是"在 on_bar 算信号，用 buy/sell/short/cover 表达意图"。</p>
+
+<table>
+<thead><tr class="hdrow"><th style="width:15%">回调/函数</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出 / 何时被调</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">on_init()</span></td><td>输入：无。初始化时调一次，通常在这里 <code>load_bar(days)</code> 预热指标</td><td>无返回</td></tr>
+<tr><td><span class="fn">on_start() / on_stop()</span></td><td>输入：无。策略启动 / 停止时各调一次</td><td>无返回</td></tr>
+<tr><td><span class="fn">on_tick(tick)</span></td><td>输入：<code>TickData</code>。每来一个新 tick 调一次；通常用 <code>BarGenerator</code> 把 tick 合成 K 线</td><td>无返回</td></tr>
+<tr><td><span class="fn">on_bar(bar)</span></td><td>输入：<code>BarData</code>。每根新 K 线完成时调一次——<b>主交易逻辑写这里</b></td><td>无返回，在里头调 buy/sell 等发单</td></tr>
+<tr><td><span class="fn">on_order(order) / on_trade(trade)</span></td><td>输入：<code>OrderData</code>/<code>TradeData</code>。委托状态变化 / 成交时调（成交时引擎已先帮你更新 <code>self.pos</code>）</td><td>无返回</td></tr>
+<tr><td><span class="fn">on_timer()</span></td><td>输入：无。每秒定时事件触发，做定时检查/心跳</td><td>无返回</td></tr>
+<tr><td><span class="fn">buy/sell/short/cover(price,volume,...)</span></td><td>输入：价格、手数、<code>stop/lock/net</code> 开关。分别=多开/多平/空开/空平，内部转 <code>send_order</code></td><td><span class="ty">list[str]：vt_orderid 列表</span>；<code>self.trading=False</code> 时返回空</td></tr>
+<tr><td><span class="fn">load_bar(days, interval, callback)</span></td><td>输入：回溯天数、周期、回调（默认 <code>on_bar</code>）。从 datafeed/数据库取历史 K 线，逐根回调预热</td><td>无返回，数据经 callback 灌入策略</td></tr>
+<tr><td><span class="fn">set_target_pos(pos)</span><br>（TargetPosTemplate）</td><td>输入：目标净仓位整数。引擎自动算差额、处理开平/撤旧单</td><td>无返回，自动发单把仓位调到目标</td></tr>
+<tr><td><span class="fn">write_log / send_notification / sync_data / put_event</span></td><td>输入：消息文本或无。写日志 / 发通知(邮件微信) / 同步策略变量到磁盘 / 刷新界面</td><td>无返回</td></tr>
+</tbody>
+</table>
+
+<pre><span class="c"># 一个双均线策略骨架</span>
+<span class="k">from</span> vnpy_ctastrategy <span class="k">import</span> CtaTemplate, BarGenerator
+
+<span class="k">class</span> DualMaStrategy(CtaTemplate):
+    fast_window = 5      <span class="c"># 参数（可被 setting 覆盖）</span>
+    slow_window = 20
+    parameters = [<span class="s">"fast_window"</span>, <span class="s">"slow_window"</span>]
+    variables = []       <span class="c"># 展示到界面的变量</span>
+
+    <span class="k">def</span> on_init(self):
+        self.bg = BarGenerator(self.on_bar)
+        self.load_bar(10)               <span class="c"># 预热10天</span>
+
+    <span class="k">def</span> on_tick(self, tick):
+        self.bg.update_tick(tick)       <span class="c"># tick → K线</span>
+
+    <span class="k">def</span> on_bar(self, bar):
+        <span class="k">if</span> self.fast_ma &gt; self.slow_ma <span class="k">and</span> self.pos == 0:
+            self.buy(bar.close_price, 1)   <span class="c"># 金叉开多</span>
+        <span class="k">elif</span> self.fast_ma &lt; self.slow_ma <span class="k">and</span> self.pos &gt; 0:
+            self.sell(bar.close_price, 1)  <span class="c"># 死叉平多</span>
+        self.put_event()</pre>
+
+<h2 id="s3"><span class="n">场景 3｜</span>回测：BacktestingEngine</h2>
+<p class="scene">注意：这个版本<b>没有</b> <code>set_start_date/set_capital</code> 这类方法，全部参数统一由 <code>set_parameters()</code> 设置。</p>
+
+<table>
+<thead><tr class="hdrow"><th style="width:15%">函数</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">set_parameters(...)</span></td><td>输入：<code>vt_symbol, interval, start, end, rate, slippage, size, pricetick, capital=0, mode=BAR, risk_free=0, annual_days=240, half_life=120</code>。一次性设置合约/周期/区间/费率/滑点/乘数/资金</td><td>无返回</td></tr>
+<tr><td><span class="fn">add_strategy(cls, setting)</span></td><td>输入：策略类 + 参数字典。创建策略实例</td><td>无返回</td></tr>
+<tr><td><span class="fn">load_data()</span></td><td>输入：无。按区间从数据库分段加载历史 Bar/Tick 到 <code>history_data</code></td><td>无返回</td></tr>
+<tr><td><span class="fn">run_backtesting()</span></td><td>输入：无。回放数据，依次调 <code>on_init→on_start→逐bar/new_bar→on_stop</code>，完成撮合</td><td>无返回。结果累积在引擎内（成交、每日结果）</td></tr>
+<tr><td><span class="fn">calculate_result()</span></td><td>输入：无。把成交归入每日、逐日盯市算盈亏</td><td><span class="ty">DataFrame（daily_df）</span>，含 date 索引与盈亏</td></tr>
+<tr><td><span class="fn">calculate_statistics(df=None, output=True)</span></td><td>输入：每日结果 DataFrame、是否打印。算收益率/回撤/夏普/EWM夏普/收益回撤比等，并原地加 <code>balance/return/drawdown</code> 列</td><td><span class="ty">dict：绩效指标</span></td></tr>
+<tr><td><span class="fn">show_chart(df=None)</span></td><td>输入：可选 df。画资金曲线、回撤、每日盈亏、盈亏分布</td><td><span class="ty">plotly Figure</span>（空数据时返回 None）</td></tr>
+<tr><td><span class="fn">run_optimization(setting,...)</span></td><td>输入：<code>OptimizationSetting</code> + 并行参数。穷举/遗传算法做参数优化</td><td><span class="ty">list：优化结果</span>（别名 <code>run_bf_optimization</code> / <code>run_ga_optimization</code>）</td></tr>
+<tr><td><span class="fn">get_all_trades / get_all_orders / get_all_daily_results</span></td><td>输入：无</td><td><span class="ty">list：成交/委托/每日结果</span></td></tr>
+</tbody>
+</table>
+
+<pre><span class="c"># 标准回测七步（顺序不能乱）</span>
+engine = BacktestingEngine()
+engine.<span class="f">set_parameters</span>(
+    vt_symbol=<span class="s">"rb2401.SHFE"</span>, interval=Interval.MINUTE,
+    start=datetime(2024,1,1), end=datetime(2024,3,1),
+    rate=0.0001, slippage=1.0, size=10, pricetick=1.0, capital=1_000_000)
+engine.<span class="f">add_strategy</span>(DualMaStrategy, {<span class="s">"fast_window"</span>:5})
+engine.<span class="f">load_data</span>()
+engine.<span class="f">run_backtesting</span>()
+df    = engine.<span class="f">calculate_result</span>()
+stats = engine.<span class="f">calculate_statistics</span>(df)
+engine.<span class="f">show_chart</span>(df)</pre>
+<div class="note">回测撮合细节：<code>new_bar</code> 内部顺序是 撮合限价单 → 撮合停止单 → <code>on_bar</code> → 更新当日收盘。<b>所以信号在 on_bar 发出，成交要等下一根 bar 才可能触发</b>——这也意味着 CTA 回测默认存在一根 bar 的滞后（与 qlib 的 T+1 类似需自行注意）。</div>
+
+<h2 id="s4"><span class="n">场景 4｜</span>数据存取：Database 与 Datafeed</h2>
+<p class="scene"><b>Datafeed</b> = 从第三方"取"历史数据；<b>Database</b> = 把数据"存"到本地库。回测读的是 Database，缺数据才去 Datafeed 拉。</p>
+
+<h3>4.1 BaseDatafeed（取数）</h3>
+<table>
+<thead><tr class="hdrow"><th style="width:15%">函数</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">init(output=print)</span></td><td>输入：日志回调函数。初始化数据服务连接（设账号/token）</td><td><span class="ty">bool</span>（成功/失败）</td></tr>
+<tr><td><span class="fn">query_bar_history(req, output=print)</span></td><td>输入：<code>HistoryRequest(symbol,exchange,start,end,interval)</code>。向第三方查历史 K 线</td><td><span class="ty">list[BarData]</span>（基类默认空）</td></tr>
+<tr><td><span class="fn">query_tick_history(req, output=print)</span></td><td>输入：同上。查历史 tick</td><td><span class="ty">list[TickData]</span></td></tr>
+<tr><td><span class="fn">get_datafeed()</span></td><td>输入：无。读全局配置 <code>datafeed.name</code>，动态 import <code>vnpy_xxx</code> 并实例化其 <code>Datafeed</code></td><td><span class="ty">BaseDatafeed 实例</span>（未配置则返回空实现）</td></tr>
+</tbody>
+</table>
+
+<h3>4.2 BaseDatabase（存数）</h3>
+<table>
+<thead><tr class="hdrow"><th style="width:15%">函数</th><th style="width:42%">输入 → 干什么</th><th style="width:43%">输出</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">save_bar_data(bars, stream=False)</span></td><td>输入：<code>list[BarData]</code>，是否流式写。存 K 线</td><td><span class="ty">bool</span></td></tr>
+<tr><td><span class="fn">load_bar_data(symbol,exchange,interval,start,end)</span></td><td>输入：合约三元组 + 起止时间。读 K 线（回测数据来源）</td><td><span class="ty">list[BarData]</span></td></tr>
+<tr><td><span class="fn">save_tick_data(ticks, stream=False)</span></td><td>输入：<code>list[TickData]</code>。存 tick</td><td><span class="ty">bool</span></td></tr>
+<tr><td><span class="fn">load_tick_data(symbol,exchange,start,end)</span></td><td>输入：合约 + 起止时间。读 tick</td><td><span class="ty">list[TickData]</span></td></tr>
+<tr><td><span class="fn">delete_bar_data(symbol,exchange,interval)</span></td><td>输入：合约 + 周期。删该组全部 K 线</td><td><span class="ty">int：删除条数</span></td></tr>
+<tr><td><span class="fn">get_bar_overview() / get_tick_overview()</span></td><td>输入：无。查看库里有哪些合约数据、数量、起止日期</td><td><span class="ty">list[BarOverview/TickOverview]</span></td></tr>
+<tr><td><span class="fn">get_database()</span></td><td>输入：无。读 <code>database.name</code> 配置，动态 import <code>vnpy_xxx</code> 实例化 Database；找不到驱动自动退回 SQLite</td><td><span class="ty">BaseDatabase 实例</span></td></tr>
+</tbody>
+</table>
+<div class="note g">实战：免费数据落库路径 —— 用 akshare/baostock 抓数据 → 造 <code>BarData</code> → <code>db.save_bar_data(bars)</code> → 回测时 <code>load_data()</code> 直接读本地库，完全不必买 RQData。这正是我们之前给 qlib 抓数据的思路，可复用。</div>
+
+<h2 id="s5"><span class="n">场景 5｜</span>数据对象速查：输入输出的"货币"</h2>
+<p class="scene">所有函数传来传去的就是这些 dataclass。记住 <code>vt_xxx</code> 后缀的生成规则，调试时不再懵。</p>
+
+<table>
+<thead><tr class="hdrow"><th style="width:16%">对象</th><th style="width:42%">构造输入（必填字段）</th><th style="width:42%">自动生成 / 关键字段</th></tr></thead>
+<tbody>
+<tr><td><span class="fn">TickData</span></td><td><code>gateway_name, symbol, exchange, datetime</code></td><td><code>vt_symbol = symbol.exchange</code>；字段：<code>last_price</code>、<code>bid/ask_price_1~5</code>、<code>volume/open_interest</code>、涨跌停价</td></tr>
+<tr><td><span class="fn">BarData</span></td><td><code>gateway_name, symbol, exchange, datetime</code></td><td><code>vt_symbol</code>；<code>open/high/low/close_price</code>、volume、turnover、interval</td></tr>
+<tr><td><span class="fn">OrderRequest</span></td><td><code>symbol, exchange, direction, type, volume</code>（price/offset 默认）</td><td><code>vt_symbol</code>；方法 <code>create_order_data(orderid, gateway_name)</code> → OrderData</td></tr>
+<tr><td><span class="fn">OrderData</span></td><td><code>gateway_name, symbol, exchange, orderid</code></td><td><code>vt_orderid = gateway_name.orderid</code>；<code>status</code>、<code>traded</code>；<code>is_active()</code>；<code>create_cancel_request()</code></td></tr>
+<tr><td><span class="fn">TradeData</span></td><td><code>gateway_name, symbol, exchange, orderid, tradeid</code></td><td><code>vt_tradeid</code>；一笔 order 可有多个 trade</td></tr>
+<tr><td><span class="fn">PositionData</span></td><td><code>gateway_name, symbol, exchange, direction</code></td><td><code>vt_positionid</code>；volume/frozen/price/pnl/yd_volume(昨仓)</td></tr>
+<tr><td><span class="fn">AccountData</span></td><td><code>gateway_name, accountid</code></td><td><code>vt_accountid</code>；balance/frozen → 自动算 <code>available = balance - frozen</code></td></tr>
+<tr><td><span class="fn">ContractData</span></td><td><code>gateway_name, symbol, exchange, name, product, size, pricetick</code></td><td><code>size</code>=合约乘数、<code>pricetick</code>=最小变动价位、<code>min_volume</code>、<code>history_data</code> 等标志</td></tr>
+<tr><td><span class="fn">SubscribeRequest</span></td><td><code>symbol, exchange</code></td><td>自动生成 <code>vt_symbol</code></td></tr>
+<tr><td><span class="fn">CancelRequest</span></td><td><code>orderid, symbol, exchange</code></td><td>自动生成 <code>vt_symbol</code></td></tr>
+<tr><td><span class="fn">HistoryRequest</span></td><td><code>symbol, exchange, start</code>（end/interval 可选）</td><td>自动生成 <code>vt_symbol</code></td></tr>
+<tr><td><span class="fn">Event</span></td><td><code>type:str, data=None</code></td><td>type 是事件类型字符串（<code>eTick/eOrder/eTrade</code>），data 是上面的 Data 对象</td></tr>
+</tbody>
+</table>
+
+<div class="note b"><b>vt_symbol 规则：</b><code>f"{symbol}.{exchange.value}"</code>，如 <code>rb2401.SHFE</code>、<code>600000.SSE</code>。<b>vt_orderid：</b><code>f"{gateway_name}.{orderid}"</code>。你在 OmsEngine 缓存里查对象、策略按合约路由，用的都是这套 ID——这是 vnpy 全局的"身份证号"。</div>
+
+<div class="note r"><b>常见坑速记：</b>① CTA 回测没有 <code>set_start_date/set_capital</code>，统一用 <code>set_parameters</code>；② 回测信号在 on_bar 发出，成交滞后一根 bar；③ <code>send_order</code> 必须在 <code>self.trading=True</code> 时才生效；④ 网关回调对象传出去后不能再改；⑤ 连接 SimNow 时网关"柜台环境"要选"实盘"、BrokerID <code>9999</code>。</div>
+
+<div class="foot">
+<b>依据：</b>全部函数签名、参数名与返回值核对自 vnpy 4.x 源码：<code>vnpy/event/engine.py</code>、<code>vnpy/trader/{gateway,object,engine,database,datafeed}.py</code>、<code>vnpy_ctastrategy/{engine,template,backtesting}.py</code>（master 分支）。<br>
+<b>说明：</b>本文是接口速查，聚焦"输入/处理/输出"；不同 gateway/app 的具体实现细节（如 CTP 的 specific 参数）以其各自仓库为准。技术梳理，不构成投资建议。
+</div>
+
+</div>
+</body>
+</html>

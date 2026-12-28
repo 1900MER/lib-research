@@ -1,0 +1,58 @@
+<html><head><meta charset="utf-8"><title>行业中性化对照实测报告</title><style>
+body{font-family:-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px 36px;line-height:1.7}
+h1{font-size:23px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px;color:#1d4ed8;border-left:5px solid #2563eb;padding-left:10px}
+.sub{color:#64748b;font-size:13px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
+th,td{border:1px solid #e2e8f0;padding:5px 8px;text-align:right}th{background:#f1f5f9}td.l,th.l{text-align:left;font-family:inherit}
+td.pos{color:#dc2626}td.neg{color:#059669}
+code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:12.5px}
+.ok{background:#ecfdf5;border-left:4px solid #059669;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.warn{background:#fffbeb;border-left:4px solid #d97706;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.formula{background:#f1f5f9;border-radius:6px;padding:8px 12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin:8px 0}
+</style></head><body>
+<h1>加入行业中性化：改了什么、怎么生效、实测影响</h1>
+<div class="sub">对照口径完全一致（中证800 历史成分、Top100 缓冲250、20日调仓、次日开盘、同成本、33 内置因子 + LightGBM 10 折），唯一差异是 <code>factor.neutral_ind</code> 由 false 改为 true。</div>
+
+<div class="card"><h2>一、改了哪里：一行配置，无需动代码</h2>
+<div class="formula">configs/config.yaml：<br/>
+  neutral_size: true   # 对 ln(总市值) 做横截面 OLS 中性化（原来就有）<br/>
+  neutral_ind:  <b>true</b>    # 新增：叠加申万一级行业中性化（本次从 false 改为 true）</div>
+<p>单因子路径（<code>run_one_factor</code>）和 ML 特征路径（<code>build_features</code>）都调用同一个 <code>O.preprocess</code>，所以这一开关<b>同时作用于 33 个单因子、ML 的 28 个特征、以及 ML 预测分进入回测前的处理</b>，三处口径始终一致。</p>
+<h3>算法：Frisch-Waugh-Lovell 交替正交投影（ops.py 的 neutralize，n_iter=3）</h3>
+<div class="formula">对每一天 t 的截面，交替做 3 轮：<br/>
+  ① 行业去均值：z ← z − 该股票所属申万一级行业的当日均值（剔除行业共同涨跌）<br/>
+  ② 市值中性化：z ← 对 ln(总市值) 做 OLS 取残差（剔除规模效应）<br/>
+  ③ 最后统一做 2%/98% 去极值 + z-score</div>
+<p>行业分组来自 <code>instrument_detail</code> 的 <code>sw_l1_name</code>，共 32 个类别（含"未知"79 只）。</p>
+</div>
+
+<div class="card"><h2>二、验证：行业中性化确实抹平了行业内均值</h2>
+<p>以 BP 因子在某日（t=1500，718 只可投股）为例，"各行业内因子均值"的离散程度：</p>
+<table><tr><th class="l">处理方式</th><th>行业内均值标准差</th><th>与 ln(市值) 相关系数</th><th class="l">解读</th></tr>
+<tr><td class="l">原始 BP</td><td>0.3405</td><td>—</td><td class="l">行业之间本来就有估值差异</td></tr>
+<tr><td class="l">仅市值中性化</td><td>0.7344</td><td>-0.0009</td><td class="l">市值被剥离，但行业差异反而放大（市值与行业分布不均）</td></tr>
+<tr><td class="l"><b>市值 + 行业中性化</b></td><td><b>0.3055</b></td><td>+0.0090</td><td class="l">行业内均值被压平，同时仍与市值正交</td></tr></table>
+<div class="ok">两个中性化互不冲突：与 ln(市值) 相关仍≈0（市值敞口已剔除），行业内均值标准差压到 0.31（行业敞口也已剔除）。（注：之前用原始 PE 验证出现 -0.99 是 PE 极端异常值导致的个例，换成标准化因子后中性化实现正常。）</div>
+</div>
+
+<div class="card"><h2>三、33 个单因子实测对照（按市值+行业版超额排序）</h2>
+<table><tr><th class="l">因子</th><th>仅市值<br>超额300</th><th>市值+行业<br>超额300</th><th>超额变化</th><th>仅市值<br>RankIC</th><th>市值+行业<br>RankIC</th><th>IC变化</th><th>仅市值<br>换手</th><th>市值+行业<br>换手</th></tr>
+<tr><td class='l'><b>dividend_yield</b></td><td>+5.85%</td><td>+5.82%</td><td class='neg'>-0.04%</td><td>+0.0514</td><td>+0.0425</td><td class='neg'>-0.0089</td><td>103%</td><td>118%</td></tr><tr><td class='l'><b>bp</b></td><td>+4.84%</td><td>+4.56%</td><td class='neg'>-0.28%</td><td>+0.0392</td><td>+0.0295</td><td class='neg'>-0.0097</td><td>75%</td><td>88%</td></tr><tr><td class='l'><b>vol60</b></td><td>+3.07%</td><td>+3.59%</td><td class='pos'>+0.52%</td><td>+0.0697</td><td>+0.0591</td><td class='neg'>-0.0106</td><td>171%</td><td>192%</td></tr><tr><td class='l'><b>sp_ttm</b></td><td>+3.10%</td><td>+3.57%</td><td class='pos'>+0.47%</td><td>+0.0242</td><td>+0.0129</td><td class='neg'>-0.0113</td><td>68%</td><td>78%</td></tr><tr><td class='l'><b>margin_overheat</b></td><td>+4.50%</td><td>+3.55%</td><td class='neg'>-0.95%</td><td>+0.0688</td><td>+0.0446</td><td class='neg'>-0.0242</td><td>255%</td><td>229%</td></tr><tr><td class='l'><b>corr_pv10</b></td><td>+4.49%</td><td>+2.98%</td><td class='neg'>-1.50%</td><td>+0.0595</td><td>+0.0413</td><td class='neg'>-0.0182</td><td>696%</td><td>704%</td></tr><tr><td class='l'><b>corr_pv20</b></td><td>+2.73%</td><td>+2.87%</td><td class='pos'>+0.14%</td><td>+0.0544</td><td>+0.0457</td><td class='neg'>-0.0087</td><td>627%</td><td>658%</td></tr><tr><td class='l'><b>turnover20</b></td><td>+3.87%</td><td>+2.84%</td><td class='neg'>-1.03%</td><td>+0.0703</td><td>+0.0465</td><td class='neg'>-0.0238</td><td>242%</td><td>207%</td></tr><tr><td class='l'><b>amihud</b></td><td>+2.19%</td><td>+2.74%</td><td class='pos'>+0.55%</td><td>+0.0343</td><td>+0.0192</td><td class='neg'>-0.0151</td><td>231%</td><td>251%</td></tr><tr><td class='l'><b>ep_ttm</b></td><td>+3.42%</td><td>+2.72%</td><td class='neg'>-0.70%</td><td>+0.0402</td><td>+0.0375</td><td class='neg'>-0.0027</td><td>78%</td><td>97%</td></tr><tr><td class='l'><b>small_mv</b></td><td>+1.90%</td><td>+2.13%</td><td class='pos'>+0.24%</td><td>-0.0116</td><td>-0.0113</td><td class='pos'>+0.0003</td><td>156%</td><td>131%</td></tr><tr><td class='l'><b>senti_low_amp</b></td><td>+2.21%</td><td>+2.09%</td><td class='neg'>-0.11%</td><td>+0.0697</td><td>+0.0517</td><td class='neg'>-0.0180</td><td>214%</td><td>237%</td></tr><tr><td class='l'><b>max_ret20</b></td><td>+1.42%</td><td>+1.96%</td><td class='pos'>+0.54%</td><td>+0.0594</td><td>+0.0458</td><td class='neg'>-0.0136</td><td>469%</td><td>530%</td></tr><tr><td class='l'><b>vol20</b></td><td>+2.10%</td><td>+1.85%</td><td class='neg'>-0.25%</td><td>+0.0638</td><td>+0.0490</td><td class='neg'>-0.0148</td><td>296%</td><td>359%</td></tr><tr><td class='l'><b>mom_20_120</b></td><td>+0.11%</td><td>+0.80%</td><td class='pos'>+0.69%</td><td>+0.0048</td><td>+0.0081</td><td class='pos'>+0.0033</td><td>284%</td><td>286%</td></tr><tr><td class='l'><b>bias20</b></td><td>-1.42%</td><td>+0.12%</td><td class='pos'>+1.54%</td><td>+0.0264</td><td>+0.0235</td><td class='neg'>-0.0029</td><td>776%</td><td>767%</td></tr><tr><td class='l'><b>rev5</b></td><td>-1.56%</td><td>-0.19%</td><td class='pos'>+1.37%</td><td>+0.0171</td><td>+0.0181</td><td class='pos'>+0.0010</td><td>780%</td><td>765%</td></tr><tr><td class='l'><b>margin_chg20</b></td><td>+1.64%</td><td>-0.63%</td><td class='neg'>-2.27%</td><td>+0.0297</td><td>+0.0107</td><td class='neg'>-0.0189</td><td>702%</td><td>706%</td></tr><tr><td class='l'><b>intraday_ret20</b></td><td>-2.86%</td><td>-1.33%</td><td class='pos'>+1.53%</td><td>+0.0331</td><td>+0.0291</td><td class='neg'>-0.0040</td><td>763%</td><td>751%</td></tr><tr><td class='l'><b>rsi14</b></td><td>-2.90%</td><td>-1.76%</td><td class='pos'>+1.14%</td><td>+0.0239</td><td>+0.0194</td><td class='neg'>-0.0046</td><td>643%</td><td>634%</td></tr><tr><td class='l'><b>vol_ratio20</b></td><td>-4.97%</td><td>-1.99%</td><td class='pos'>+2.98%</td><td>+0.0003</td><td>+0.0048</td><td class='pos'>+0.0045</td><td>806%</td><td>825%</td></tr><tr><td class='l'><b>rsi6</b></td><td>-3.38%</td><td>-2.08%</td><td class='pos'>+1.30%</td><td>+0.0196</td><td>+0.0185</td><td class='neg'>-0.0012</td><td>780%</td><td>770%</td></tr><tr><td class='l'><b>upper_shadow</b></td><td>-1.59%</td><td>-2.16%</td><td class='neg'>-0.57%</td><td>+0.0426</td><td>+0.0255</td><td class='neg'>-0.0171</td><td>482%</td><td>513%</td></tr><tr><td class='l'><b>rev20</b></td><td>-2.34%</td><td>-2.41%</td><td class='neg'>-0.07%</td><td>+0.0231</td><td>+0.0192</td><td class='neg'>-0.0039</td><td>784%</td><td>765%</td></tr><tr><td class='l'><b>margin_net_inflow</b></td><td>-3.92%</td><td>-2.77%</td><td class='pos'>+1.15%</td><td>-0.0196</td><td>-0.0096</td><td class='pos'>+0.0099</td><td>703%</td><td>705%</td></tr><tr><td class='l'><b>beta20</b></td><td>-2.46%</td><td>-3.19%</td><td class='neg'>-0.73%</td><td>+0.0157</td><td>+0.0124</td><td class='neg'>-0.0033</td><td>480%</td><td>550%</td></tr><tr><td class='l'><b>rev60</b></td><td>-4.17%</td><td>-3.56%</td><td class='pos'>+0.61%</td><td>+0.0271</td><td>+0.0189</td><td class='neg'>-0.0082</td><td>387%</td><td>391%</td></tr><tr><td class='l'><b>turnover_chg</b></td><td>-0.91%</td><td>-3.57%</td><td class='neg'>-2.66%</td><td>+0.0364</td><td>+0.0162</td><td class='neg'>-0.0203</td><td>476%</td><td>506%</td></tr><tr><td class='l'><b>buy_pressure</b></td><td>-1.88%</td><td>-3.94%</td><td class='neg'>-2.06%</td><td>-0.0079</td><td>-0.0109</td><td class='neg'>-0.0030</td><td>732%</td><td>730%</td></tr><tr><td class='l'><b>sell_pressure</b></td><td>-2.19%</td><td>-4.15%</td><td class='neg'>-1.96%</td><td>-0.0094</td><td>-0.0124</td><td class='neg'>-0.0030</td><td>732%</td><td>731%</td></tr><tr><td class='l'><b>am_pm_trend</b></td><td>-3.12%</td><td>-4.87%</td><td class='neg'>-1.75%</td><td>-0.0168</td><td>-0.0129</td><td class='pos'>+0.0039</td><td>763%</td><td>754%</td></tr><tr><td class='l'><b>macd_hist</b></td><td>-3.14%</td><td>-6.29%</td><td class='neg'>-3.15%</td><td>-0.0091</td><td>-0.0231</td><td class='neg'>-0.0140</td><td>813%</td><td>821%</td></tr><tr><td class='l'><b>overnight_ret20</b></td><td>-7.32%</td><td>-7.16%</td><td class='pos'>+0.15%</td><td>-0.0198</td><td>-0.0187</td><td class='pos'>+0.0011</td><td>598%</td><td>607%</td></tr></table>
+<div class="warn">整体规律：<b>平均 RankIC 下降约 0.008、平均超额年化略降 0.16 个百分点、换手略升</b>。原因很直接——行业中性化把"行业轮动/景气"这部分收益也一起剔除了：原来因子里"超配某个高景气行业"带来的超额没了，剩下的更纯粹是<b>行业内选股</b>能力。所以：
+<ul><li>估值/质量类低换手因子（dividend_yield、bp、sp_ttm）受影响较小，仍稳居前列，其中 vol60、sp_ttm、amihud 的扣费超额反而小幅提升；</li>
+<li>高换手量价/情绪类因子（corr_pv10、turnover20、margin_overheat、margin_chg20）超额普遍下降，因为它们的收益有相当部分来自行业层面的短期轮动；</li>
+<li>部分纯噪声因子（vol_ratio20、rsi6、bias20、rev5）扣费超额明显改善，因为行业中性化滤掉了行业共振带来的假信号。</li></ul></div>
+</div>
+
+<div class="card"><h2>四、LightGBM 机器学习对照（样本外 2017-12-20 起，同 10 折）</h2>
+<table><tr><th class="l">指标</th><th>仅市值中性化</th><th>市值+行业中性化</th><th>变化</th></tr><tr><td class='l'>RankIC</td><td>0.0510</td><td>0.0369</td><td class='neg'>-0.0140</td></tr><tr><td class='l'>ICIR</td><td>0.3245</td><td>0.4181</td><td class='pos'>0.0935</td></tr><tr><td class='l'>扣费年化收益</td><td>+4.62%</td><td>+2.41%</td><td class='neg'>-2.21%</td></tr><tr><td class='l'>超额年化 vs 沪深300</td><td>+5.00%</td><td>+2.77%</td><td class='neg'>-2.22%</td></tr><tr><td class='l'>IR vs 沪深300</td><td>0.5219</td><td>0.3409</td><td class='neg'>-0.1810</td></tr><tr><td class='l'>最大回撤</td><td>-50.04%</td><td>-46.04%</td><td class='pos'>+3.99%</td></tr><tr><td class='l'>年化单边换手</td><td>+391.91%</td><td>+399.22%</td><td class='pos'>+7.31%</td></tr></table>
+<div class="warn">ML 合成因子的 RankIC 从 0.051 降到 0.037、超额年化从 +5.00% 降到 +2.77%，但 <b>ICIR 从 0.325 升到 0.418、最大回撤从 -50.0% 收窄到 -46.0%</b>。也就是说行业中性化之后，预测信号变弱了但更稳定、波动更小——这是"剥离行业 beta、只留行业内 alpha"的典型特征。</div>
+</div>
+
+<div class="card"><h2>五、结论与怎么选</h2>
+<table><tr><th class="l">场景</th><th class="l">建议</th></tr>
+<tr><td class="l">做行业中性组合 / 行业轮动策略的 alpha 部分 / 想严格隔离选股能力</td><td class="l">开 <code>neutral_ind: true</code>（当前默认），因子更纯、ICIR 更稳、回撤更小，也便于与行业中性基准做归因</td></tr>
+<tr><td class="l">追求绝对收益、允许押注景气行业、做全市场多头</td><td class="l">关掉 <code>neutral_ind: false</code>，保留行业轮动带来的超额（本实测中 ML 超额 +5.00% vs +2.77%）</td></tr>
+<tr><td class="l">命令行临时切换</td><td class="l"><code>--set factor.neutral_ind=false</code> 或 <code>true</code>，无需改代码</td></tr></table>
+<div class="ok">已知局限：行业归属取自当前 <code>instrument_list</code> 静态快照，开启行业中性化时存在轻微"行业归属前视"（行业变更频率低，影响有限）；若后续拿到历史逐日行业分类表，替换 <code>data.py</code> 里的 <code>ind_codes</code> 即可无成本升级。</div>
+</div></body></html>

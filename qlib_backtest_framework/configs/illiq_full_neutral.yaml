@@ -1,0 +1,17 @@
+extends: base.yaml
+name: illiq_full_neutral
+desc: 21日非流动性因子 + 流通市值与行业双重中性化
+factors:
+- name: illiq_track_1d
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize:
+    - mktcap
+    - industry
+    standardize: true
+signal:
+  type: blend
+portfolio:
+  topk: 8
+  n_drop: 2

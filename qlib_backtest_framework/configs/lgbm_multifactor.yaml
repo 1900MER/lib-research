@@ -1,0 +1,61 @@
+extends: base.yaml
+name: lgbm_multifactor
+desc: LightGBM 机器学习策略（8个特征，训练2016-2021/验证2022，测试2023-2024.03）
+factors:
+- name: mom20
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: rev5
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: illiq_track_1d
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: vol20
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: turn20
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: bp
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: corr_pv
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+- name: ln_mktcap
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+signal:
+  type: lgbm
+  params:
+    num_leaves: 15
+    learning_rate: 0.03
+    min_child_samples: 200
+portfolio:
+  topk: 8
+  n_drop: 2

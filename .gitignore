@@ -1,0 +1,22 @@
+# 本地大数据与虚拟环境（体积过大，不纳入版本库）
+quantdb_data/
+qlib_env/
+bq_env/
+mlruns/
+.codebuddy/
+
+# Python 缓存与日志
+__pycache__/
+*.py[cod]
+*.log
+*.egg-info/
+.ipynb_checkpoints/
+
+# 本地运行环境与凭证
+.env
+*.pem
+*.key
+/root/.config/
+
+# 中间产物
+*.pkl

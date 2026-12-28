@@ -1,0 +1,70 @@
+<html><head><meta charset="utf-8"><title>train / val 怎么分，时间体现在哪</title><style>
+body{font-family:-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px 36px;line-height:1.7}
+h1{font-size:23px;margin:0 0 4px}h2{font-size:18px;margin:30px 0 8px;color:#1d4ed8;border-left:5px solid #2563eb;padding-left:10px}
+h3{font-size:14.5px;margin:14px 0 4px;color:#334155}.sub{color:#64748b;font-size:13px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:10px 0}
+table{border-collapse:collapse;margin:8px 0;font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
+th,td{border:1px solid #e2e8f0;padding:5px 9px;text-align:right}th{background:#f1f5f9}
+td.l,th.l{text-align:left}
+.formula{background:#f1f5f9;border-radius:6px;padding:8px 12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin:8px 0}
+.ok{background:#ecfdf5;border-left:4px solid #059669;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.warn{background:#fffbeb;border-left:4px solid #d97706;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13.5px}
+.bar{display:flex;height:44px;border-radius:8px;overflow:hidden;margin:10px 0;font-size:12px;color:#fff;font-weight:700;text-align:center;line-height:44px}
+.b-tr{background:#2563eb;flex:52.7%}.b-gap{background:#f59e0b;flex:7.0%;color:#78350f;font-size:10px;line-height:14px}
+.b-va{background:#7c3aed;flex:8.2%}.b-gap2{background:#f59e0b;flex:7.0%;color:#78350f;font-size:10px;line-height:14px}
+.b-te{background:#059669;flex:25.1%}
+.tick{display:flex;font-size:11px;color:#64748b;font-family:ui-monospace,Consolas,monospace;margin-top:2px}
+code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style></head><body><h1>train / val 怎么分？展平成样本后，时间体现在哪？</h1>
+<div class="sub">所有日期、截面数、样本数均为第 1 折真实运行结果（来自 lab/ml.py 与 output/ml_summary.json）。</div>
+
+<div class="card"><h2>一、先回答最关键的：这不是“按时间序列训练”</h2>
+<p>很多人一听“按天的数据”，就以为像 LSTM / ARIMA 那样：<b>第 1 天喂进去 → 第 2 天喂进去 → …… 模型按先后顺序递推</b>。这里<b>不是</b>。</p>
+<p>LightGBM 是一棵棵决策树，它只会问“特征1 &gt; 0.5 吗？特征2 &lt; −1 吗？”这类问题，<b>完全不关心样本在表格里的第几行、也不看相邻样本是谁</b>。我们把 (T,N) 日历表展平成 (n,28) 长表后，Xtr 里<b>确实没有日期列</b>，行顺序打乱对训练结果没有任何影响。</p>
+<div class="ok">它是<b>横截面选股模型</b>：学的是“同一天里，特征相对更好的股票，未来 20 天是否相对更强”这一条跨时间的统计规律，而不是“明天大盘涨还是跌”的时间序列预测。</div></div>
+
+<div class="card"><h2>二、那时间到底体现在哪？三处，缺一不可</h2>
+<table><tr><th class="l">位置</th><th class="l">具体怎么体现</th><th class="l">为什么不会丢</th></tr>
+<tr><td class="l"><b>① 特征里</b></td><td class="l">X 的每一行 = 某天 t 的一只股票的特征向量，而每个特征本身都是“截至 t 日收盘的历史”：rev20 = 过去 20 日涨跌、vol60 = 过去 60 日波动、macd、rsi、20 日均额……</td><td class="l">时间信息已被因子函数<b>压缩进特征数值</b>，不用再单列日期</td></tr>
+<tr><td class="l"><b>② 标签里</b></td><td class="l">每个样本的 y = 从它所属那天 t 起，<b>未来 20 个交易日</b>的实现收益（t+1 开盘买 → t+21 开盘卖）的截面超额 z-score</td><td class="l">时间方向封装在 y 里：<b>用 t 的已知，预测 t+1~t+21 的未知</b></td></tr>
+<tr><td class="l"><b>③ 切分里</b></td><td class="l">train / val / 预测三段<b>严格按日历先后硬切</b>，中间加隔离带，且每年重训一次（Walk-Forward）</td><td class="l">这才是“时间顺序”真正起作用的地方：不是喂数据的顺序，而是<b>哪些样本允许被用</b></td></tr></table>
+<div class="warn">反过来想：如果 random 打乱后随机切 80% train / 20% val，就会用 2023 年的标签训练去预测 2018 年 —— 模型直接“偷看答案”，回测好看但实盘亏钱。所以绝不能随机切，必须按时间切。</div></div>
+
+<div class="card"><h2>三、train 和 val 是怎么切出来的（第 1 折真实数字）</h2>
+<p>每折先定一个 <b>预测起点 i0</b>。第 1 折 i0 = 480 = <b>2017-12-20</b>（约 2 年历史后才开始预测）。然后<b>从 i0 往回倒推</b>构造候选池：</p>
+<div class="formula">tr_hi = i0 − horizon − 1 − embargo = 480 − 20 − 1 − 5 = <b>454</b><br/>
+tr_lo = max(warmup, tr_hi − 4年×242) = max(160, 454 − 968) = <b>160</b><br/>
+cand_t = tr_lo, tr_lo+5, …, ≤ tr_hi   →  <b>59 个截面</b>：2016-08-26 ~ 2017-11-08（每 5 天抽 1 天，共 38,702 行样本）</div>
+<p>再把这 59 个截面<b>按时间先后</b>切成三段：</p>
+<div class="formula">val_ts = cand_t 的<b>最后 15%</b> = 8 个截面：2017-09-13 ~ 2017-11-08 → <b>5,268 行</b>（只做早停，不参与回测评估）<br/>
+tr_ts  = cand_t 中 <b>≤ val_ts[0] − 26</b> 的截面 = 46 个截面：2016-08-26 ~ 2017-08-02 → <b>30,293 行</b>（真正拟合模型）<br/>
+中间被跳过的 5 个截面就是<b>隔离带</b></div>
+<div class="bar"><div class="b-tr">tr_ts 训练 46 截面<br>30,293 行 (2016-08-26~2017-08-02)</div><div class="b-gap">隔离<br>30天</div><div class="b-va">val_ts<br>8 截面<br>5,268 行</div><div class="b-gap2">隔离<br>30天</div><div class="b-te">样本外预测 1 年<br>2017-12-20 ~ 2018-11-30</div></div>
+<div class="tick" style="position:relative;height:18px"><span style="position:absolute;left:0">2016-08-26</span><span style="position:absolute;left:52.7%;transform:translateX(-50%)">2017-08-02</span><span style="position:absolute;left:63.8%;transform:translateX(-50%)">2017-09~11</span><span style="position:absolute;left:74.9%;transform:translateX(-50%)">2017-12-20</span><span style="position:absolute;right:0">2018-11-30</span></div>
+<h3>为什么要留两道隔离带（每道 20 + 5 = 25 天，因 5 日抽样实际间隔 30 天）</h3>
+<p>t 日的标签要等 <b>t+1+20</b> 才实现。如果训练样本紧挨着验证集，那训练标签的“答案”会在验证集时段内才揭晓，等于把验证期的未来信息漏给模型：</p>
+<div class="formula">训练末截面 385 → 标签实现日 385+1+20 = <b>406</b> ≤ 验证首截面 415 ✓（提前 9 天揭晓）<br/>
+验证末截面 450 → 标签实现日 450+1+20 = <b>471</b> ≤ 预测起点 480 ✓（提前 9 天揭晓）</div>
+<div class="ok">val 的用途只有一个：<b>early stopping</b>。fit 时用 <code>eval_set=[(Xva, yva)]</code> 监控验证集 MSE，50 轮不降就停；val 的样本既不更新模型参数，也不进入任何回测指标（净值、IC 都是从 2017-12-20 的样本外段算的）。若早停轮数 &lt; 40 判为噪声退化，改用固定 100 轮在 tr_ts 上重训。</div></div>
+
+<div class="card"><h2>四、同一个 t 拆成多条样本时，时间怎么对齐（玩具数据，horizon=2）</h2>
+<p>同一天 t0 的 5 只股票，会变成 5 条样本，<b>它们共享同一个信号日 t0、同一个未来窗口 t1开盘→t3开盘</b>；不同天的样本各有各的窗口。展平后长表是这样（没有日期列，但每行都“记得”自己来自哪天）：</p>
+<table><tr><th class="l">行号</th><th>信号日 t（隐含）</th><th class="l">股票</th><th>特征1</th><th>特征2</th><th>标签 y（t+1~t+3 超额）</th><th class="l">标签实现窗口</th></tr>
+<tr><td>0</td><td>t0</td><td class="l">平安</td><td>-0.209</td><td>-0.508</td><td>-1.632</td><td class="l">t1 开盘买 → t3 开盘卖</td></tr>
+<tr><td>1</td><td>t0</td><td class="l">茅台</td><td>0.859</td><td>0.786</td><td>0.510</td><td class="l">t1 开盘买 → t3 开盘卖</td></tr>
+<tr><td>2</td><td>t0</td><td class="l">宁德</td><td>-0.339</td><td>-0.745</td><td>0.601</td><td class="l">t1 开盘买 → t3 开盘卖</td></tr>
+<tr><td>3</td><td>t0</td><td class="l">中信</td><td>1.268</td><td>1.549</td><td>-0.628</td><td class="l">t1 开盘买 → t3 开盘卖</td></tr>
+<tr><td>4</td><td>t0</td><td class="l">比亚迪</td><td>-1.580</td><td>-1.082</td><td>1.149</td><td class="l">t1 开盘买 → t3 开盘卖</td></tr>
+<tr><td>5</td><td>t1</td><td class="l">平安</td><td>-0.085</td><td>-0.409</td><td>-0.426</td><td class="l">t2 开盘买 → t4 开盘卖</td></tr>
+<tr><td>6</td><td>t1</td><td class="l">茅台</td><td>0.890</td><td>0.848</td><td>-1.431</td><td class="l">t2 开盘买 → t4 开盘卖</td></tr>
+<tr><td>7</td><td>t1</td><td class="l">宁德</td><td>-0.267</td><td>-0.779</td><td>1.085</td><td class="l">t2 开盘买 → t4 开盘卖</td></tr>
+<tr><td class="l" colspan="7" style="background:#fef2f2;color:#dc2626">t1 中信不可投 → 整行不出现（所以 2 天 × 5 只 = 9 行，不是 10 行）</td></tr>
+<tr><td>8</td><td>t1</td><td class="l">比亚迪</td><td>-1.681</td><td>-1.143</td><td>0.772</td><td class="l">t2 开盘买 → t4 开盘卖</td></tr></table>
+<div class="ok">关键：<b>同一天的 5 条样本不是“时间上的 5 个先后时刻”，而是同一时刻横截面上 5 只不同的股票</b>。模型从这 9 行里学的是：特征组合和“未来 2 日相对强弱”之间的映射。切 train/val 时是按“信号日 t 属于哪一段”整批切，<b>同一天的所有股票永远同进同出</b>，绝不会把 t 日的平安放训练集、把 t 日的茅台放验证集。</div></div>
+
+<div class="card"><h2>五、Walk-Forward：每 12 个月把上面整套动作重来一遍</h2>
+<p>第 1 折预测 2017-12~2018-11 用 2016~2017 训练的模型；到 2018-12 重训，训练窗口往右滑 1 年，再预测下一年……共 10 折。每折训练截止日都比预测起点至少早 26 个交易日：</p>
+<table><tr><th class="l">折</th><th class="l">样本外预测区间</th><th>训练样本数</th><th class="l">训练数据截止</th><th>早停轮数</th></tr>
+<tr><td>1</td><td class='l'>2017-12-20~2018-11-30</td><td>30,293</td><td class='l'>2017-08-02</td><td>101</td></tr><tr><td>2</td><td class='l'>2018-12-03~2019-11-29</td><td>54,809</td><td class='l'>2018-05-30</td><td>100</td></tr><tr><td>3</td><td class='l'>2019-12-02~2020-11-30</td><td>76,950</td><td class='l'>2019-03-26</td><td>63</td></tr><tr><td>4</td><td class='l'>2020-12-01~2021-11-30</td><td>98,546</td><td class='l'>2020-02-14</td><td>117</td></tr><tr><td>5</td><td class='l'>2021-12-01~2022-11-30</td><td>100,499</td><td class='l'>2021-02-03</td><td>100</td></tr><tr><td>6</td><td class='l'>2022-12-01~2023-11-30</td><td>107,994</td><td class='l'>2022-02-14</td><td>100</td></tr><tr><td>7</td><td class='l'>2023-12-01~2024-11-29</td><td>112,016</td><td class='l'>2023-02-09</td><td>100</td></tr><tr><td>8</td><td class='l'>2024-12-02~2025-11-28</td><td>114,850</td><td class='l'>2024-02-06</td><td>100</td></tr><tr><td>9</td><td class='l'>2025-12-01~2026-11-30</td><td>116,785</td><td class='l'>2025-02-12</td><td>100</td></tr><tr><td>10</td><td class='l'>2026-12-01~2026-12-25</td><td>118,984</td><td class='l'>2026-02-02</td><td>45</td></tr></table>
+<div class="ok">回测净值、IC 全部是把这 10 折的样本外预测拼成一张 (T,N) 的 pred_mat 后，从第 1 折起点 2017-12-20 统一算的 —— 从头到尾，模型每一天的预测都只用那一天之前已经实现的数据。</div>
+</div></body></html>

@@ -1,0 +1,37 @@
+extends: base.yaml
+name: combo_neutral_blend
+desc: 四因子市值中性化后等权合成（非流动性+短期反转+低换手+低估值BP）
+factors:
+- name: illiq_track_1d
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize:
+    - mktcap
+    standardize: true
+- name: rev5
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize:
+    - mktcap
+    standardize: true
+- name: turn20
+  direction: -1
+  preprocess:
+    winsorize: true
+    neutralize:
+    - mktcap
+    standardize: true
+- name: bp
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize:
+    - mktcap
+    standardize: true
+signal:
+  type: blend
+portfolio:
+  topk: 8
+  n_drop: 2

@@ -1,0 +1,15 @@
+extends: base.yaml
+name: illiq_raw
+desc: 21日非流动性因子原始值（仅去极值+标准化，不做中性化）
+factors:
+- name: illiq_track_1d
+  direction: 1
+  preprocess:
+    winsorize: true
+    neutralize: []
+    standardize: true
+signal:
+  type: blend
+portfolio:
+  topk: 8
+  n_drop: 2
